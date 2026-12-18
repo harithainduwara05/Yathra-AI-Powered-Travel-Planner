@@ -1,0 +1,22 @@
+# Dependencies & builds
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets (copy the .env.example files instead)
+.env
+.env.*
+!.env.example
+
+# Local tooling / OS
+.github/modernize/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+AIconomy One-Page Project Proposal - Dynamic AI Travel Assistant (1) (1).pdf
+Journey Planner UI Showcase.png
