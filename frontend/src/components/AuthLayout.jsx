@@ -12,9 +12,9 @@ import { GoogleIcon } from './BrandIcons'
  * the screen height and its width follows its height, and the form spacing is fluid, so the
  * card fills the screen nicely without ever needing to scroll.
  */
-export default function AuthLayout({ image, imageAlt, imagePosition = 'center', caption, place, title, subtitle, children, footer, dense = false }) {
+export default function AuthLayout({ image, imageAlt, imagePosition = 'center', caption, place, title, subtitle, children, footer, dense = false, exiting = false }) {
   return (
-    <div className={`auth-shell ${dense ? 'auth-dense' : ''} relative isolate flex min-h-[100svh] animate-page items-center justify-center overflow-hidden`}>
+    <div className={`auth-shell ${dense ? 'auth-dense' : ''} ${exiting ? 'auth-exit' : ''} relative isolate flex min-h-[100svh] animate-page items-center justify-center overflow-hidden`}>
       {/* Blurred photo fills the whole screen behind the card */}
       <img src={image} alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" style={{ objectPosition: imagePosition }} />
       <div className="absolute inset-0 -z-10 bg-[#eef6f5]/55" />
@@ -48,9 +48,9 @@ export default function AuthLayout({ image, imageAlt, imagePosition = 'center', 
               </Link>
             </div>
             <h1 className="auth-title mt-[var(--block-gap)] text-[length:var(--title-size)] font-extrabold leading-tight tracking-tight text-ink">{title}</h1>
-            <p className="mt-1.5 text-sm text-ink-soft sm:text-[15px]">{subtitle}</p>
-            <div className="mt-[var(--block-gap)]">{children}</div>
-            {footer && <p className="mt-[var(--gap)] text-center text-sm text-ink-soft">{footer}</p>}
+            <p className="auth-subtitle mt-1.5 text-sm text-ink-soft sm:text-[15px]">{subtitle}</p>
+            <div className="auth-body mt-[var(--block-gap)]">{children}</div>
+            {footer && <p className="auth-footer mt-[var(--gap)] text-center text-sm text-ink-soft">{footer}</p>}
           </div>
         </div>
       </div>

@@ -481,6 +481,30 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
 
+### 2026-12-21: "Your journey begins" login animation
+- After a successful login (only then), in about 2.9 s: the logo hops off the card and drops to
+  the middle; the form fields scatter, rotate and blur away and the card tips back in 3D; the logo
+  grows and spins 360° as a thick 3D tile while its dashed route "travels" and the pin lands;
+  green floods out from the centre with "Welcome back, {name}! Your journey begins…"; then the
+  logo zooms into the pin and fades to reveal the overview, which loads underneath.
+- `components/LoginIntro.jsx` (Web Animations API; navigate and finish are tied to the animations'
+  `finished`, not timers), `context/LoginIntroContext.jsx` (provider above the router so it keeps
+  playing across the page change) + `context/loginIntro.js` (context and `useLoginIntro`),
+  `pages/Login.jsx` (plays it, then navigates), `AuthLayout.jsx` (`exiting` prop, class hooks),
+  `index.css` (`.auth-exit` break-apart keyframes), `lib/logo.js` (logo path data shared with
+  `Logo.jsx`, whose mark now has `data-logo-mark`). Skipped with "reduce motion".
+- **Verified:** logged in as `kasun@example.com` with puppeteer-core in headless Chrome, animations
+  slowed 10× through DevTools, frames checked from 0 to 3.1 s; ends on `/dashboard`. `vite build`
+  and `oxlint` clean.
+
+### 2026-12-20: Header width matches the page content
+- The dashboard top bar and the landing navbar were `max-w-7xl` with only outer padding, so they
+  stuck out about 32 px on each side past the content. Both now sit inside `container-page`, the
+  same box as the page sections, so their edges line up with the cards and hero text.
+- Files: `components/dashboard/DashboardLayout.jsx`, `components/Navbar.jsx` (mobile menu too).
+- **Verified:** before/after screenshots at 1440 px with headless Chrome (dashboard as
+  `kasun@example.com`, and the landing page); `vite build` and `oxlint` clean.
+
 ### 2026-12-20: New YATHRA logo mark (start point → route → pin)
 - Replaced the palm-tree icon with a simple trip mark: a start point, a dashed route and a
   destination pin, in white on the same green gradient tile. (A first "Y-road and sun" design was

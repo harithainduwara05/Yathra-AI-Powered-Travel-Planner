@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import DashboardLayout from './components/dashboard/DashboardLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import { LoginIntroProvider } from './context/LoginIntroContext'
 import { ProfileProvider } from './context/ProfileContext'
 import Overview from './pages/dashboard/Overview'
 import Profile from './pages/dashboard/Profile'
@@ -37,27 +38,29 @@ function SignedIn() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <ScrollToTop />
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/register" element={<Navigate to="/signup" replace />} />
-          <Route element={<SignedIn />}>
-            <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/dashboard" element={<DashboardLayout />}>
-              <Route index element={<Overview />} />
-              <Route path="trips" element={<Trips />} />
-              <Route path="trips/new" element={<TripForm />} />
-              <Route path="trips/:id" element={<TripDetail />} />
-              <Route path="trips/:id/edit" element={<TripForm />} />
-              <Route path="profile" element={<Profile />} />
+      <LoginIntroProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/register" element={<Navigate to="/signup" replace />} />
+            <Route element={<SignedIn />}>
+              <Route path="/onboarding" element={<Onboarding />} />
+              <Route path="/dashboard" element={<DashboardLayout />}>
+                <Route index element={<Overview />} />
+                <Route path="trips" element={<Trips />} />
+                <Route path="trips/new" element={<TripForm />} />
+                <Route path="trips/:id" element={<TripDetail />} />
+                <Route path="trips/:id/edit" element={<TripForm />} />
+                <Route path="profile" element={<Profile />} />
+              </Route>
             </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </LoginIntroProvider>
     </AuthProvider>
   )
 }

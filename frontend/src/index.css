@@ -178,3 +178,27 @@
   }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* Login success: the form breaks apart and the card falls away while the logo flies off
+   (the logo itself is animated by context/LoginIntroContext.jsx) */
+.auth-exit { pointer-events: none; }
+.auth-exit [data-logo-mark] { visibility: hidden; }
+.auth-exit .auth-card { animation: auth-card-out 0.85s cubic-bezier(0.55, 0, 0.9, 0.45) 0.3s forwards; }
+.auth-exit :is(.auth-title, .auth-subtitle, .auth-footer, .auth-body > *, .auth-body form > *) {
+  animation: auth-piece-out 0.65s cubic-bezier(0.35, 0, 0.65, 1) calc(var(--i, 0) * 45ms) forwards;
+}
+.auth-exit .auth-body > form { animation: none; } /* its children break apart instead */
+:is(.auth-title, .auth-subtitle, .auth-footer, .auth-body > *, .auth-body form > *):nth-child(3n + 1) { --dx: -90px; --dy: 70px; --r: -13deg; }
+:is(.auth-title, .auth-subtitle, .auth-footer, .auth-body > *, .auth-body form > *):nth-child(3n + 2) { --dx: 80px; --dy: 110px; --r: 11deg; --i: 1; }
+:is(.auth-title, .auth-subtitle, .auth-footer, .auth-body > *, .auth-body form > *):nth-child(3n) { --dx: -25px; --dy: 150px; --r: -5deg; --i: 2; }
+:is(.auth-body form > *):nth-child(n + 4) { --i: 3; }
+
+@keyframes auth-piece-out {
+  to { transform: translate(var(--dx, 0), var(--dy, 80px)) rotate(var(--r, 0)) scale(0.8); opacity: 0; filter: blur(4px); }
+}
+@keyframes auth-card-out {
+  to { transform: perspective(1200px) rotateX(24deg) translateY(70px) scale(0.9); opacity: 0; filter: blur(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-exit .auth-card, .auth-exit :is(.auth-title, .auth-subtitle, .auth-footer, .auth-body > *, .auth-body form > *) { animation: none; }
+}

@@ -5,6 +5,7 @@ import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
 import Button from '../components/ui/Button'
 import Input, { Checkbox } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
+import { useLoginIntro } from '../context/loginIntro'
 
 export default function Login() {
   const { login } = useAuth()
@@ -14,6 +15,8 @@ export default function Login() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  const [exiting, setExiting] = useState(false)
+  const playIntro = useLoginIntro()
 
   const onChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -27,12 +30,16 @@ export default function Login() {
     setBusy(true)
     try {
       await login(form.email, form.password, form.remember)
-      navigate(location.state?.from?.pathname ?? '/dashboard', { replace: true })
     } catch (err) {
       setError(err.message)
-    } finally {
       setBusy(false)
+      return
     }
+    // Logged in: the logo drops, the form breaks apart, then the overview loads (LoginIntroContext)
+    const logo = document.querySelector('.auth-card [data-logo-mark]')?.getBoundingClientRect()
+    setExiting(true)
+    await playIntro(logo)
+    navigate(location.state?.from?.pathname ?? '/dashboard', { replace: true })
   }
 
   return (
@@ -44,6 +51,7 @@ export default function Login() {
       place="Nine Arch Bridge · Ella"
       title="Welcome Back!"
       subtitle="Your next adventure is just one step away."
+      exiting={exiting}
       footer={<>Don’t have an account? <Link to="/signup" className="font-bold text-brand-700 hover:underline">Sign up</Link></>}
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-[var(--gap)]">
