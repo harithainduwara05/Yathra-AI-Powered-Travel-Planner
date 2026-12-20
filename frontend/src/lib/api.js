@@ -61,6 +61,8 @@ export const api = {
   deleteTrip: (id) => request(`/api/trips/${id}`, { method: 'DELETE', auth: true }),
   planTrip: (id, options = {}) => request(`/api/trips/${id}/plan`, { method: 'POST', body: options, auth: true }),
 
+  chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
+
   destinations: () => request('/api/destinations'),
   weather: (slug) => request(`/api/weather/${slug}`),
 }

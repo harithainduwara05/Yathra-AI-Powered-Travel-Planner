@@ -58,7 +58,8 @@ _Last updated: 2026-12-20_
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
 | Forgot password | ⛔ UI only: shows a "not available yet" notice |
-| AI trip planner (`POST /api/trips/{id}/plan`) | 🟡 Working with mock data: route options, weather, cost from `budget_model.pkl`, day-by-day plan. Gemini and Google Maps are wired in but need keys in `backend/.env` |
+| AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
+| YATHRA AI chat (side panel on every dashboard page, `POST /api/chat`) | ✅ Done: LLM with tools (destinations, weather, cost model, my trips, save trip); text and voice (English/Sinhala) |
 | Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
 | Maps API (Google Routes) | 🟡 Code done, untested with a real key; mock router used until `GOOGLE_MAPS_API_KEY` is set |
 | News API | ⛔ Not started |
@@ -122,6 +123,7 @@ distances and costs, with errors passing from one agent to the next.
 | Tailwind CSS | 4.3 (via `@tailwindcss/vite`) | Styling. v4 has no `tailwind.config.js`; the theme lives in `src/index.css` under `@theme` |
 | React Router | 7.18 | Routing |
 | lucide-react | 1.94 | Icons. Brand logos are not in Lucide, so they are in `BrandIcons.jsx` |
+| leaflet | 1.9 | Route map on the trip plan (`RouteMap.jsx`), OpenStreetMap tiles, lazy-loaded |
 | oxlint | 1.97 | Linting (`npm run lint`) |
 
 **Backend** (`backend/`)
@@ -170,7 +172,8 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │           ├── auth.py        ← /api/auth/register, /login, /me
 │           ├── profile.py     ← /api/profile (name, preferences, password)
 │           ├── trips.py       ← /api/trips CRUD (owner only) + /api/trips/{id}/plan
-│           └── places.py      ← /api/destinations, /api/weather/{slug}
+│           ├── places.py      ← /api/destinations, /api/weather/{slug}
+│           └── chat.py        ← /api/chat (YATHRA AI; logic in app/assistant.py)
 └── frontend/
     ├── .env.example           ← VITE_API_URL
     ├── index.html             ← fonts (Plus Jakarta Sans, Caveat), meta, title
@@ -314,6 +317,7 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | POST | `/api/trips` | Bearer | trip | `201` trip |
 | GET / PUT / DELETE | `/api/trips/{id}` | Bearer | trip (PUT) | trip / trip / `204`; `404` if missing **or another user's** |
 | POST | `/api/trips/{id}/plan` | Bearer | optional `{vehicle, departure_time "HH:MM", travel_style}` | `{sources, warnings, settings, routes[], recommended_route_id, recommendation_reason, budget, weather[], itinerary[], tips[]}`; `404` if not the user's trip |
+| POST | `/api/chat` | Bearer | `{message, history[], voice}` (history = the last reply's `history`) | `{reply, history[], actions[]}`; action `trip_created` has `trip_id`. `503` if the LLM is down or has no key |
 | GET | `/api/destinations` | none | | the 16 destinations in `catalog.py` |
 | GET | `/api/weather/{slug}` | none | | `{name, current, daily[7]}` from Open-Meteo; `502` if it is down and nothing is cached |
 
@@ -449,6 +453,14 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 ## 10. Known issues and gotchas
 
+- YATHRA AI voice input uses the browser's Web Speech API: Chrome and Edge only (the mic is hidden
+  elsewhere), it sends audio to the browser vendor's speech service, and Sinhala read-aloud needs a
+  Sinhala voice installed (Singlish and English are read with an English voice).
+- YATHRA AI has no live visitor numbers: "popular now" answers come from season, rain and holiday
+  data plus the LLM's general knowledge.
+- The route map uses the public OpenStreetMap tile server, which is fine for development but not
+  for heavy production traffic. The "Open in Google Maps" link cannot force "avoid highways", so
+  for the scenic route the traveller must pick that option in Google Maps.
 - **Windows PowerShell 5.1 breaks UTF-8 files** if you edit them with `Get-Content` / `Set-Content`
   (for example `…` becomes `â€¦`). Use an editor or `[IO.File]` with UTF-8 instead.
 - **Git Bash path conversion:** when running Node scripts from Git Bash, arguments like `/login`
@@ -468,6 +480,80 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-20: New YATHRA logo mark (start point → route → pin)
+- Replaced the palm-tree icon with a simple trip mark: a start point, a dashed route and a
+  destination pin, in white on the same green gradient tile. (A first "Y-road and sun" design was
+  dropped: it did not read as a trip.)
+- `src/components/Logo.jsx` draws it as inline SVG (`LogoMark`, exported for reuse);
+  `public/favicon.svg` is the same drawing. Used everywhere `<Logo />` is (navbar, footer, auth
+  pages, onboarding, dashboard).
+- **Verified:** rendered at 160/64/40/16 px on light and dark backgrounds with headless Chrome;
+  `vite build` and `oxlint` clean.
+
+### 2026-12-20: Sparkles icon removed everywhere
+- The three-star `Sparkles` / `WandSparkles` icons are gone from the whole app. YATHRA AI places
+  (chat avatar and welcome card, menu item, "AI trip plan" header, AI badges and the planner card
+  on the landing page) now use the left-facing `Van`, matching the launcher. Others: Recommended →
+  `BadgeCheck`, Interests → `Heart`, Your first adventure → `Compass`, onboarding → `TreePalm`,
+  Generate Itinerary → `Route`, Features → `LayoutGrid`, feature/step cards → `CalendarDays`, `Map`.
+- Files: `ChatPanel.jsx`, `DashboardLayout.jsx`, `TripPlan.jsx`, `Overview.jsx`, `TripDetail.jsx`,
+  `Landing.jsx`, `Onboarding.jsx`.
+- **Verified:** no `Sparkles` left in `src`; `vite build` and `oxlint` clean.
+
+### 2026-12-20: Van launcher for YATHRA AI
+- The corner button is now `components/assistant/VanLauncher.jsx`: just a van (Lucide `Van`,
+  flipped to face left, no pill or frame) with "YATHRA AI" beside it. Click: it revs, races off to the left with speed lines, then the
+  chat panel opens. Closing the chat drives it back in from the right. Opening from the profile
+  menu just hides it. With "reduce motion" on, it skips the animation and opens at once.
+- Keyframes `van-leave`, `van-arrive`, `van-idle`, `speed-line` added to `src/index.css` (`@theme`).
+- **Verified:** `vite build` (keyframes in the CSS output) and `oxlint` clean. Not yet checked in
+  a browser.
+
+### 2026-12-20: YATHRA AI moved into a slide-in side panel
+- The chat is no longer a separate page: `components/assistant/ChatPanel.jsx` slides in from the
+  right over any dashboard page (full screen on phones), opened by the "Ask YATHRA AI" button in
+  the corner or the profile menu, closed with X or Escape. It lives in `DashboardLayout`, so the
+  conversation stays while you move between pages (e.g. after opening a saved trip).
+- Layout: header (avatar, status: ready / thinking / listening, read-aloud, new chat, close),
+  welcome card with suggestion list, grouped bubbles with times and "Listen", typing dots,
+  "Saved to My trips" card, composer with mic, send and voice language.
+- Removed `pages/dashboard/Assistant.jsx` and the `/dashboard/assistant` route.
+- **Verified:** `vite build` and `oxlint` clean. Not yet checked in a browser.
+
+### 2026-12-20: YATHRA AI chat assistant (text and voice)
+- **Backend:** `app/assistant.py` + `app/routers/chat.py` (`POST /api/chat`). The LLM talks; facts
+  come from tools via function calling: `list_destinations` (tags, highlights, usual rain chance,
+  holiday peak), `get_weather`, `estimate_trip` (full planner pipeline with `use_ai=False`, so the
+  cost is from `budget_model.pkl`), `list_my_trips`, `create_trip` (only after the user says yes).
+  The system prompt makes it "YATHRA AI" and never name the underlying model; it replies in the
+  user's language (English, Sinhala, Singlish, Tamil). History is kept by the client, cleaned
+  and size-limited on the server; up to 6 tool rounds per turn; 429/5xx retried. `plan_trip` got
+  a `use_ai` flag; the planner's user-facing warning now says "YATHRA AI", not the model name.
+- **Frontend:** `pages/dashboard/Assistant.jsx` at `/dashboard/assistant`: chat with suggestions,
+  small safe markdown renderer, "Saved to My trips" card linking to the new trip, mic input with
+  the Web Speech API (English or Sinhala), read-aloud replies (auto after a voice question, or
+  toggle), chat kept in sessionStorage. "YATHRA AI" added to the menu and a floating "Ask YATHRA
+  AI" button on other dashboard pages. Trip plan source pill shows "YATHRA AI" instead of the
+  model name. `api.chat` added.
+- **Verified:** each tool called directly; 3-turn Singlish chat as `kasun@example.com` (identity
+  answer, estimate with cost model + weather, saved trip 7 with correct fields after a fix to the
+  budget field, then trip 7 deleted); `POST /api/chat` over HTTP on the running server; `vite build`
+  and `oxlint` clean. Not yet checked: the page and voice in a real browser.
+
+### 2026-12-20: Route map on the AI trip plan
+- **Backend:** `routing.py` decodes Google's route polyline (`decode_polyline`, `route_path`);
+  each route in `POST /api/trips/{id}/plan` now has `path` ([lat, lon] list, thinned to 1,500
+  points), `path_source` (`road` or `straight`) and `points` (start + stops with coordinates).
+  Without a Google key, or if the polyline is bad, the path is straight lines between stops.
+  The raw `polyline` string is no longer sent (response 131 KB → 63 KB on a 4-stop trip).
+- **Frontend:** new `components/dashboard/RouteMap.jsx` (Leaflet + OpenStreetMap, no key): the
+  selected route in green with numbered stops, the other options as grey dashed lines, and an
+  "Open in Google Maps" link for turn-by-turn directions. Route cards in `TripPlan.jsx` are now
+  clickable to choose which route the map shows. `leaflet` added; the map is lazy-loaded.
+- **Verified:** decoder matches Google's sample; plan on Colombo → Sigiriya → Trincomalee → Ella
+  returned road paths for both routes; straight-line and bad-polyline fallbacks; `vite build`
+  and `oxlint` clean. Not yet checked: the map in a browser.
 
 ### 2026-12-20: Gemini model switched to `gemini-3.5-flash-lite`
 - **Cause:** every plan fell back to the mock ("Gemini could not be reached"). The key was valid,

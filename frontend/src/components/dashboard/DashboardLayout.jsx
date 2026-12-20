@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { Bell, ChevronDown, Compass, LayoutDashboard, LogOut, Map, Plus, UserRound } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Bell, ChevronDown, Compass, LayoutDashboard, LogOut, Map, Plus, UserRound, Van } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { initials } from '../../lib/travel'
+import ChatPanel from '../assistant/ChatPanel'
+import VanLauncher from '../assistant/VanLauncher'
 import Logo from '../Logo'
 import { ErrorState, Spinner } from '../ui/States'
 
@@ -29,7 +31,7 @@ function Avatar({ name, className = '' }) {
 }
 
 /** Avatar, name and email on the right of the top bar; opens a menu with the dashboard pages and log out. */
-function ProfileMenu() {
+function ProfileMenu({ onAssistant }) {
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
@@ -100,6 +102,17 @@ function ProfileMenu() {
           </NavLink>
         ))}
 
+        <button
+          type="button"
+          role="menuitem"
+          tabIndex={open ? 0 : -1}
+          onClick={() => { setOpen(false); onAssistant() }}
+          className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-ink-soft transition hover:bg-white/80 hover:text-ink"
+        >
+          <Van className="h-[18px] w-[18px] -scale-x-100 text-brand-600" />
+          Ask YATHRA AI
+        </button>
+
         <p className="mt-2 px-3.5 pt-2 text-[11px] font-bold uppercase tracking-[0.16em] text-ink-muted">Coming soon</p>
         {SOON.map(({ label, icon: Icon }) => (
           <span key={label} className="flex cursor-default items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-ink-muted/70">
@@ -127,6 +140,8 @@ function ProfileMenu() {
 
 export default function DashboardLayout() {
   const { preferences, error, retry } = useProfile()
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const closeAssistant = useCallback(() => setAssistantOpen(false), [])
 
   if (error) {
     return (
@@ -147,13 +162,17 @@ export default function DashboardLayout() {
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
         <nav className="glass-strong mx-auto flex max-w-7xl items-center justify-between rounded-[1.6rem] px-4 py-2 sm:px-6" aria-label="Dashboard">
           <Logo />
-          <ProfileMenu />
+          <ProfileMenu onAssistant={() => setAssistantOpen(true)} />
         </nav>
       </header>
 
       <main className="container-page py-6 sm:py-8">
         <Outlet />
       </main>
+
+      {/* YATHRA AI: a van in the corner races off, then the chat slides in from the right */}
+      <VanLauncher chatOpen={assistantOpen} onOpen={() => setAssistantOpen(true)} />
+      <ChatPanel open={assistantOpen} onClose={closeAssistant} />
     </div>
   )
 }

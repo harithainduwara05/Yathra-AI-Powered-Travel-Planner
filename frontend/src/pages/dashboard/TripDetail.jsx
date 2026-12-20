@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowLeft, CalendarDays, CheckCircle2, CloudRain, Flag, MapPin, Pencil, Sparkles, StickyNote, Trash2, Users, Wallet,
+  ArrowLeft, CalendarDays, CheckCircle2, CloudRain, Flag, Heart, MapPin, Pencil, StickyNote, Trash2, Users, Wallet,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../../components/AuthLayout'
@@ -195,7 +195,7 @@ export default function TripDetail() {
             </p>
           </Section>
 
-          <Section title="Interests" icon={Sparkles}>
+          <Section title="Interests" icon={Heart}>
             {trip.interests.length ? (
               <div className="flex flex-wrap gap-2">
                 {trip.interests.map((t) => <span key={t} className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">{labelOf(INTERESTS, t)}</span>)}

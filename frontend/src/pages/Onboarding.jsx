@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, TreePalm } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Alert } from '../components/AuthLayout'
 import Logo from '../components/Logo'
@@ -124,7 +124,7 @@ export default function Onboarding() {
           ))}
         </div>
 
-        <p className="eyebrow mt-6"><Sparkles className="h-3.5 w-3.5" />Welcome, {user.full_name.split(' ')[0]} · step {step + 1} of {steps.length}</p>
+        <p className="eyebrow mt-6"><TreePalm className="h-3.5 w-3.5" />Welcome, {user.full_name.split(' ')[0]} · step {step + 1} of {steps.length}</p>
         <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{current.title}</h1>
         <p className="mt-2 text-ink-soft">{current.subtitle}</p>
 

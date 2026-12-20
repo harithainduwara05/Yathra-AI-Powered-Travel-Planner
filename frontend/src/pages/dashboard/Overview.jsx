@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowRight, CalendarDays, CloudRain, FilePen, MapPin, Plus, Route, ShieldCheck, Sparkles, Users, Wallet,
+  ArrowRight, CalendarDays, CloudRain, Compass, FilePen, MapPin, Plus, Route, ShieldCheck, Users, Wallet,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PlaceImage from '../../components/dashboard/PlaceImage'
@@ -80,7 +80,7 @@ function EmptyTrip({ name }) {
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/80 via-ink/50 to-ink/10" />
       <div className="flex min-h-72 max-w-lg flex-col justify-center p-6 text-white sm:p-8">
         <span className="glass-dark inline-flex items-center gap-2 self-start rounded-full px-3 py-1 text-xs font-bold">
-          <Sparkles className="h-3.5 w-3.5" />Your first adventure
+          <Compass className="h-3.5 w-3.5" />Your first adventure
         </span>
         <h2 className="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">Where to next, {name}?</h2>
         <p className="mt-2 text-white/85">

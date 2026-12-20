@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
-  Car, ChevronDown, CloudRain, Gauge, Lightbulb, Route, Sparkles, TriangleAlert, Wallet,
+  BadgeCheck, Car, ChevronDown, CloudRain, Gauge, Lightbulb, Route, TriangleAlert, Van, Wallet,
 } from 'lucide-react'
 import { Alert } from '../AuthLayout'
 import Button from '../ui/Button'
@@ -9,6 +9,9 @@ import GlassCard from '../ui/GlassCard'
 import { Spinner } from '../ui/States'
 import { api } from '../../lib/api'
 import { formatDate, formatLKR } from '../../lib/travel'
+
+// Leaflet is only needed once a plan exists, so load it then
+const RouteMap = lazy(() => import('./RouteMap'))
 
 // Must match VEHICLE_SUBTYPES in backend/app/schemas.py
 const VEHICLES = [
@@ -25,7 +28,7 @@ const VEHICLES = [
 const SOURCE_LABELS = {
   routing: { google: 'Google Maps', mock: 'Estimated roads' },
   weather: { 'open-meteo': 'Live forecast', climate: 'Seasonal weather', mixed: 'Forecast + seasonal' },
-  ai: { gemini: 'Gemini', mock: 'Basic planner' },
+  ai: { gemini: 'YATHRA AI', mock: 'Basic planner' },
 }
 
 const RISK = {
@@ -46,12 +49,20 @@ function Pill({ children, className = '' }) {
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${className}`}>{children}</span>
 }
 
-function RouteCard({ route, recommended }) {
+function RouteCard({ route, recommended, selected, onSelect }) {
   return (
-    <li className={`rounded-2xl p-4 ${recommended ? 'bg-brand-50/80 ring-2 ring-brand-400' : 'bg-white/60'}`}>
+    <li
+      role="button" tabIndex={0} aria-pressed={selected}
+      onClick={() => onSelect(route.id)}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(route.id))}
+      className={`cursor-pointer rounded-2xl p-4 transition hover:bg-white/80 ${selected ? 'bg-brand-50/80 ring-2 ring-brand-400' : 'bg-white/60'}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-bold text-ink">{route.label}</p>
-        {recommended && <Pill className="bg-brand-600 text-white"><Sparkles className="h-3 w-3" />Recommended</Pill>}
+        <div className="flex gap-1.5">
+          {selected && !recommended && <Pill className="bg-slate-100 text-slate-700">On map</Pill>}
+          {recommended && <Pill className="bg-brand-600 text-white"><BadgeCheck className="h-3 w-3" />Recommended</Pill>}
+        </div>
       </div>
       <p className="mt-1 text-xs text-ink-soft">{route.stops.join(' → ')} → back</p>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-4">
@@ -147,10 +158,12 @@ export default function TripPlan({ trip }) {
   const [error, setError] = useState('')
   const [vehicle, setVehicle] = useState('')
   const [departure, setDeparture] = useState('07:00')
+  const [picked, setPicked] = useState(null) // route shown on the map; null = the recommended one
 
   async function generate() {
     setLoading(true)
     setError('')
+    setPicked(null)
     try {
       setPlan(await api.planTrip(trip.id, { vehicle: vehicle || null, departure_time: departure }))
     } catch (err) {
@@ -161,11 +174,12 @@ export default function TripPlan({ trip }) {
   }
 
   const best = plan?.routes.find((r) => r.id === plan.recommended_route_id)
+  const selectedId = plan?.routes.some((r) => r.id === picked) ? picked : plan?.recommended_route_id
 
   return (
     <GlassCard strong className="relative overflow-hidden p-5 sm:p-6">
       <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand-200/40 blur-2xl" />
-      <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><Sparkles className="h-4 w-4 text-brand-600" />AI trip plan</h2>
+      <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><Van className="h-4 w-4 -scale-x-100 text-brand-600" />AI trip plan</h2>
       <p className="mt-2 max-w-xl text-sm text-ink-soft">
         YATHRA finds the best road for your stops, checks the weather on your dates and predicts what the trip will cost.
       </p>
@@ -208,10 +222,19 @@ export default function TripPlan({ trip }) {
 
           <div className="grid gap-5 lg:grid-cols-[1fr_17rem]">
             <ul className="flex flex-col gap-3">
-              {plan.routes.map((r) => <RouteCard key={r.id} route={r} recommended={r.id === plan.recommended_route_id} />)}
+              {plan.routes.map((r) => (
+                <RouteCard
+                  key={r.id} route={r} recommended={r.id === plan.recommended_route_id}
+                  selected={r.id === selectedId} onSelect={setPicked}
+                />
+              ))}
             </ul>
             <Budget budget={plan.budget} />
           </div>
+
+          <Suspense fallback={<div className="grid h-80 place-items-center rounded-2xl bg-white/60"><Spinner /></div>}>
+            <RouteMap routes={plan.routes} selectedId={selectedId} onSelect={setPicked} />
+          </Suspense>
 
           <div>
             <h3 className="mb-3 text-sm font-bold text-ink">Day by day</h3>

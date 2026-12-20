@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowRight, Calendar, Check, CloudSun, Compass, Landmark, MapPin, Minus, Navigation, Plane, Plus,
-  Route, ShieldAlert, Sparkles, Store, Users, Wallet, WandSparkles,
+  ArrowRight, Calendar, CalendarDays, Check, CloudSun, Compass, Landmark, LayoutGrid, Map, MapPin, Minus, Navigation,
+  Plane, Plus, Route, ShieldAlert, Store, Users, Van, Wallet,
 } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
@@ -21,7 +21,7 @@ const highlights = [
 ]
 
 const features = [
-  { icon: WandSparkles, title: 'AI itinerary generation', text: 'Day-by-day plans built around your interests, pace and travel dates.' },
+  { icon: CalendarDays, title: 'AI itinerary generation', text: 'Day-by-day plans built around your interests, pace and travel dates.' },
   { icon: CloudSun, title: 'Real-time weather', text: 'Forecasts for every stop, so you know when to chase sunshine or stay in.' },
   { icon: ShieldAlert, title: 'Travel safety alerts', text: 'Local news is scanned for disruptions and safety issues on your route.' },
   { icon: Wallet, title: 'Budget-friendly picks', text: 'Recommendations that keep your spending close to the budget you set.' },
@@ -31,7 +31,7 @@ const features = [
 
 const steps = [
   { icon: Compass, title: 'Choose your destination', text: 'Tell us where you want to go, your dates, budget and travel style.' },
-  { icon: Sparkles, title: 'AI builds your itinerary', text: 'Routes, weather, safety news and local stops combined into one plan.' },
+  { icon: Map, title: 'AI builds your itinerary', text: 'Routes, weather, safety news and local stops combined into one plan.' },
   { icon: Navigation, title: 'Explore with confidence', text: 'Travel Sri Lanka with smart suggestions that adapt as you go.' },
 ]
 
@@ -74,7 +74,7 @@ function Hero() {
       <div className="container-page relative">
         <div className="max-w-2xl">
           <span className="eyebrow animate-fade-up">
-            <Sparkles className="h-3.5 w-3.5" />
+            <Van className="h-3.5 w-3.5 -scale-x-100" />
             AI Powered Travel Planner
           </span>
           <h1 className="mt-6 animate-fade-up text-[2.6rem] font-extrabold leading-[1.05] tracking-tight text-ink [animation-delay:80ms] sm:text-6xl lg:text-7xl">
@@ -176,7 +176,7 @@ function PlannerPreview() {
         <div className="grid items-center gap-10 p-6 sm:p-10 lg:grid-cols-[1fr_minmax(0,30rem)] lg:gap-16 lg:p-16">
           <Reveal className="text-white">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 text-brand-300" />
+              <Van className="h-3.5 w-3.5 -scale-x-100 text-brand-300" />
               Smart travel with AI
             </span>
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
@@ -200,7 +200,7 @@ function PlannerPreview() {
             <GlassCard as="form" strong onSubmit={onSubmit} className="p-6 sm:p-8" aria-label="Trip planner preview">
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-teal-600 text-white">
-                  <WandSparkles className="h-5 w-5" />
+                  <Van className="h-5 w-5 -scale-x-100" />
                 </span>
                 <div>
                   <p className="font-bold text-ink">Plan a new trip</p>
@@ -243,7 +243,7 @@ function PlannerPreview() {
               </div>
 
               <Button type="submit" size="lg" className="mt-6 w-full">
-                <Sparkles className="h-5 w-5" />
+                <Route className="h-5 w-5" />
                 Generate Itinerary
               </Button>
               <p className="mt-3 text-center text-xs text-ink-muted">
@@ -264,7 +264,7 @@ function Features() {
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-40 -z-10 h-[30rem] w-[min(70rem,100%)] -translate-x-1/2 rounded-full bg-gradient-to-r from-brand-200/50 via-sky-200/50 to-teal-200/50 blur-3xl" />
       <div className="container-page">
         <SectionHeader
-          eyebrow={<><Sparkles className="h-3.5 w-3.5" />Features</>}
+          eyebrow={<><LayoutGrid className="h-3.5 w-3.5" />Features</>}
           title="Everything you need for a stress-free trip"
           lead="Static planners break when plans change. YATHRA keeps up with the weather, the news and your wallet."
         />
