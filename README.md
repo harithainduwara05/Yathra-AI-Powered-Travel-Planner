@@ -42,25 +42,72 @@ From the proposal:
 
 ## 1. Project status
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-20_
 
 | Area | Status |
 |---|---|
 | Landing page (`/`) | ✅ Done: hero, destinations, AI planner preview, features, how it works, footer |
 | Login page (`/login`) | ✅ Done, connected to the backend |
 | Sign up page (`/signup`) | ✅ Done, connected to the backend |
-| Dashboard (`/dashboard`) | 🟡 Placeholder only: greets the signed-in user |
+| Onboarding (`/onboarding`) | ✅ Done: 2 steps (interests and travel style, then home city, travellers and language) after sign up |
+| Dashboard overview (`/dashboard`) | ✅ Done: next trip with countdown, weather, stats, rain warnings, drafts, recommended places |
+| Trips (`/dashboard/trips…`) | ✅ Done: list (upcoming, drafts, past), 3-step plan form (create and edit), detail page, delete |
+| Profile (`/dashboard/profile`) | ✅ Done: change name and password, edit travel preferences |
+| Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
+| Explore and saved places, live alerts page | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
 | Forgot password | ⛔ UI only: shows a "not available yet" notice |
-| AI itinerary generation | ⛔ Not started (the planner form on the landing page is a preview) |
-| Weather, news and maps APIs | ⛔ Not started |
+| AI trip planner (`POST /api/trips/{id}/plan`) | 🟡 Working with mock data: route options, weather, cost from `budget_model.pkl`, day-by-day plan. Gemini and Google Maps are wired in but need keys in `backend/.env` |
+| Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
+| Maps API (Google Routes) | 🟡 Code done, untested with a real key; mock router used until `GOOGLE_MAPS_API_KEY` is set |
+| News API | ⛔ Not started |
 | Partner (local business) portal | ⛔ Not started |
 | Tests | ⛔ No automated test suite yet (manual and scripted smoke tests only) |
 | Database migrations | ⛔ None: tables are created with `create_all` on startup |
 
-**Suggested next steps:** the trip-planner form and dashboard, Alembic migrations, weather and maps
-API integration, then the AI itinerary engine.
+**Suggested next steps (phase 2):** add real Gemini and Google Maps keys and test them, save
+generated plans to the database, make `budget_lkr` optional in the trip form (the planner now
+predicts the cost), show the route on a map, Alembic migrations. **Phase 3:** live re-planning, safety news, partner stops.
+
+### Trip planner pipeline (implemented 2026-12-20)
+
+The user gives only stops, dates, travellers and travel style. `backend/app/planner/` fills in the
+rest and every outside service has a fallback, so it runs with no keys at all:
+
+| Step | File | With a key / online | Fallback |
+|---|---|---|---|
+| Routes (user order, shortest loop, no-expressway loop) | `routing.py` | Google Routes API: distance, drive time, live traffic, expressway km | Straight-line distance × road factor, known expressway corridors (E01, E03, E04) |
+| Weather per stop and day | `weather.py` | Open-Meteo forecast (up to 16 days ahead, no key) | Monsoon pattern by month and region |
+| Transport cost | `budget.py` | `budget_model.pkl` fed the 23 inputs it was trained on (from route, dates and a vehicle profile) | none needed (bus/train use per-km fares) |
+| Stay, food, activities | `budget.py` | rule-based per travel style | |
+| Route choice + day-by-day plan | `ai.py` | Gemini (JSON output, checked against the facts) | Deterministic planner: indoor sights on wet days |
+
+Routes are scored as transport cost + 2,000 LKR per drive hour + 4,000 LKR per rain-risk point.
+Gemini may only choose among the computed routes and never supplies prices or distances; if its
+answer is malformed, the mock planner is used. The response's `sources` field says which service
+actually ran, and the trip page shows it.
+
+### Planned AI architecture (agreed, partly implemented)
+
+One **Gemini planner** (function calling) acts as the brain and calls **tool agents**. Only the
+planner and the safety classifier use a language model; facts and numbers come from APIs and code.
+
+| Agent / tool | Job | Model | Free source |
+|---|---|---|---|
+| Planner (`/api/trips/plan`) | understands the request, calls tools, writes the itinerary as JSON | Gemini | Gemini API free tier |
+| `get_weather()` | forecast per place and time slot, "indoor" flag from rules | none | Open-Meteo |
+| `get_route()` | best stop order, real distances and drive times | none | OpenRouteService / OSRM |
+| `find_places()` | attractions, food, stays and partner businesses near the route, within budget | none | OpenStreetMap Overpass + own DB |
+| `check_safety()` | classifies news for risky areas | small LLM | GDELT / news RSS + Groq |
+| `price_plan()` | cost per stop and total, enforces ±5% of budget | none (code) | own code |
+| Re-plan monitor | every 30 min checks weather and news for active trips, re-plans affected days | none (code) | APScheduler |
+
+The backend validates Gemini's JSON with Pydantic and the budget check before saving (one retry on
+failure). All API keys stay in `backend/.env`; the frontend only calls the FastAPI backend.
+Full diagram: https://claude.ai/artifact/4APpcuE7KJnv5uhGYsRyDr (private to the owner until shared).
+Why not four separate LLM agents: more calls (slower, about 4× the free quota) and models guessing
+distances and costs, with errors passing from one agent to the next.
 
 ---
 
@@ -103,15 +150,27 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 ├── backend/
 │   ├── .env.example           ← copy to .env (never commit .env)
 │   ├── requirements.txt
+│   ├── seed_dummy_users.py    ← dev only: 4 test accounts
 │   └── app/
 │       ├── main.py            ← FastAPI app, CORS, creates tables on startup, /api/health
 │       ├── config.py          ← Settings read from .env (pydantic-settings)
 │       ├── database.py        ← engine, SessionLocal, Base, get_db dependency
-│       ├── models.py          ← SQLAlchemy models (User)
+│       ├── catalog.py         ← destinations (16, with coordinates) and allowed preference values
+│       ├── models.py          ← SQLAlchemy models (User, UserPreferences, Trip)
 │       ├── schemas.py         ← Pydantic request and response models
 │       ├── security.py        ← bcrypt hashing, JWT create/verify, get_current_user
+│       ├── planner/           ← trip planner pipeline (see "Trip planner pipeline" in section 1)
+│       │   ├── service.py     ← orchestrates routes → weather → cost → AI
+│       │   ├── routing.py     ← Google Routes API or mock router
+│       │   ├── weather.py     ← Open-Meteo or monsoon climate
+│       │   ├── budget.py      ← loads budget_model.pkl, vehicle profiles, 23 model inputs, other costs
+│       │   ├── ai.py          ← Gemini or mock planner
+│       │   └── geo.py         ← provinces, terrain, expressways, highlights per destination
 │       └── routers/
-│           └── auth.py        ← /api/auth/register, /login, /me
+│           ├── auth.py        ← /api/auth/register, /login, /me
+│           ├── profile.py     ← /api/profile (name, preferences, password)
+│           ├── trips.py       ← /api/trips CRUD (owner only) + /api/trips/{id}/plan
+│           └── places.py      ← /api/destinations, /api/weather/{slug}
 └── frontend/
     ├── .env.example           ← VITE_API_URL
     ├── index.html             ← fonts (Plus Jakarta Sans, Caveat), meta, title
@@ -123,13 +182,21 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
         ├── main.jsx
         ├── App.jsx            ← routes and ScrollToTop
         ├── index.css          ← DESIGN SYSTEM: theme tokens, glass classes, auth sizing
-        ├── lib/api.js         ← fetch wrapper, token storage (remember me)
+        ├── lib/api.js         ← fetch wrapper, token storage (remember me), all endpoints
+        ├── lib/travel.js      ← labels (interests, styles, transport), date and LKR helpers, trip phase, weather codes
         ├── context/AuthContext.jsx   ← user, login, register, logout, session restore
+        ├── context/ProfileContext.jsx ← preferences + destination list for signed-in pages
         ├── data/destinations.js      ← destination card content
         ├── components/
         │   ├── ui/Button.jsx         ← variants: primary | glass | outline | light; renders Link/a/button
         │   ├── ui/Input.jsx          ← labelled input with icon and password show/hide; Checkbox
         │   ├── ui/GlassCard.jsx      ← frosted surface (strong = more opaque)
+        │   ├── ui/Field.jsx          ← Select, Textarea, ChipGroup (single or multi toggle chips)
+        │   ├── ui/States.jsx         ← Spinner, ErrorState, PageHeader
+        │   ├── dashboard/DashboardLayout.jsx ← sidebar (desktop), bottom nav (mobile), onboarding gate
+        │   ├── dashboard/TripCard.jsx        ← trip card + PhaseBadge
+        │   ├── dashboard/WeatherCard.jsx     ← weather card + useWeather hook
+        │   ├── dashboard/PlaceImage.jsx      ← place photo, or a gradient when there is none
         │   ├── Navbar.jsx            ← glass navbar, scroll spy, mobile menu
         │   ├── Footer.jsx
         │   ├── Logo.jsx              ← "YATHRA" wordmark + "AI Travel Planner" tagline
@@ -142,7 +209,8 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
             ├── Landing.jsx
             ├── Login.jsx
             ├── Signup.jsx
-            └── Dashboard.jsx
+            ├── Onboarding.jsx
+            └── dashboard/     ← Overview, Trips, TripForm (new + edit), TripDetail, Profile
 ```
 
 Kept locally but **not committed** (in `.gitignore`): the proposal PDF (it contains team phone
@@ -176,6 +244,9 @@ uvicorn app.main:app --reload
 - API: http://localhost:8000, interactive docs: http://localhost:8000/docs
 - Tables are created automatically on startup.
 - Generate a JWT secret: `python -c "import secrets; print(secrets.token_urlsafe(64))"`
+- Dummy accounts for local testing: `python seed_dummy_users.py` (from `backend`, venv active).
+  Creates `kasun@`, `nimali@`, `tharindu@` and `sachini@example.com`, all with password `Test@1234`.
+  Skips emails that already exist. Dev only: never run it against a real database.
 
 ### 4.3 Frontend
 
@@ -212,6 +283,11 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | `JWT_ALGORITHM` | `HS256` | |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list |
+| `GEMINI_API_KEY` | empty | Empty = mock planner |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | |
+| `GOOGLE_MAPS_API_KEY` | empty | Needs the Routes API enabled. Empty = mock router |
+| `BUDGET_MODEL_DIR` | empty | Folder with `features.py` and `artifacts/budget_model.pkl`; empty = `buget _predicter/` |
+| `FUEL_PRICE_PETROL_92`, `_PETROL_95`, `_AUTO_DIESEL`, `_SUPER_DIESEL` | `405`, `490`, `397`, `530` | LKR/l. Kept inside the range the cost model was trained on |
 
 **`frontend/.env`** (public: only `VITE_*` values reach the browser, so never put secrets here)
 
@@ -230,11 +306,31 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
+| GET | `/api/profile` | Bearer | | `{user, preferences}`; `preferences` is `null` until onboarding |
+| PATCH | `/api/profile` | Bearer | `{full_name}` | user |
+| PUT | `/api/profile/preferences` | Bearer | `{home_city, interests[], travel_style, default_travelers, language}` | preferences (create or replace) |
+| POST | `/api/profile/password` | Bearer | `{current_password, new_password}` | `204`; `400` if the current password is wrong |
+| GET | `/api/trips` | Bearer | | the user's trips, by start date |
+| POST | `/api/trips` | Bearer | trip | `201` trip |
+| GET / PUT / DELETE | `/api/trips/{id}` | Bearer | trip (PUT) | trip / trip / `204`; `404` if missing **or another user's** |
+| POST | `/api/trips/{id}/plan` | Bearer | optional `{vehicle, departure_time "HH:MM", travel_style}` | `{sources, warnings, settings, routes[], recommended_route_id, recommendation_reason, budget, weather[], itinerary[], tips[]}`; `404` if not the user's trip |
+| GET | `/api/destinations` | none | | the 16 destinations in `catalog.py` |
+| GET | `/api/weather/{slug}` | none | | `{name, current, daily[7]}` from Open-Meteo; `502` if it is down and nothing is cached |
+
 - `user` = `{id, full_name, email, created_at}`
+- Trip body: `{title, start_city, destinations[] (ordered slugs, 1–12), start_date, end_date, travelers (1–50),
+  budget_lkr, interests[], transport (private_vehicle | public_transport | train | mixed), status (draft | planned), notes}`.
+  At most 60 days; slugs and interests are checked against `catalog.py`. Duplicates are removed.
+- Upcoming / active / past is **not stored**: the frontend works it out from the dates (`tripPhase` in `lib/travel.js`).
 - Emails are stored lowercase. Passwords must be 8–72 characters (bcrypt only uses the first 72 bytes).
 - JWT payload: `sub` (user id as a string), `iat`, `exp`.
 
-**Data model:** `users(id, full_name, email UNIQUE, hashed_password, created_at)`
+**Data model:**
+- `users(id, full_name, email UNIQUE, hashed_password, created_at)`
+- `user_preferences(user_id PK→users, home_city, interests JSON, travel_style, default_travelers, language, updated_at)`.
+  A separate table so `create_all` could add it to an existing database without a migration.
+- `trips(id, user_id→users, title, start_city, destinations JSON, start_date, end_date, travelers, budget_lkr,
+  interests JSON, transport, status, notes, created_at, updated_at)`
 
 ---
 
@@ -247,7 +343,15 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | `/` | `Landing.jsx` | Sections have ids `home`, `explore`, `planner`, `features`, `about`, `contact` (navbar anchors) |
 | `/login` | `Login.jsx` | Redirects to the page the user came from, or `/dashboard` |
 | `/signup` | `Signup.jsx` | `/register` redirects here |
-| `/dashboard` | `Dashboard.jsx` | Wrapped in `ProtectedRoute`; sends logged-out users to `/login` |
+| `/onboarding` | `Onboarding.jsx` | After sign up. "Skip for now" saves default preferences |
+| `/dashboard` | `dashboard/Overview.jsx` | All `/dashboard/*` pages share `DashboardLayout`, which sends users without preferences to `/onboarding` |
+| `/dashboard/trips` | `dashboard/Trips.jsx` | Tabs: Upcoming (incl. active), Drafts, Past |
+| `/dashboard/trips/new` | `dashboard/TripForm.jsx` | `?to=<slug>` pre-selects a place (used by "Plan a trip here") |
+| `/dashboard/trips/:id` | `dashboard/TripDetail.jsx` | Route, weather per stop (within 7 days), budget, AI placeholder |
+| `/dashboard/trips/:id/edit` | `dashboard/TripForm.jsx` | Same form, loads the trip |
+| `/dashboard/profile` | `dashboard/Profile.jsx` | |
+
+Signed-in routes are wrapped in `ProtectedRoute` (logged-out users go to `/login`) and `ProfileProvider`.
 | `*` | | Redirects to `/` |
 
 ### 7.2 Auth flow
@@ -352,13 +456,78 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 - `httpx2` is needed only for FastAPI's `TestClient` (tests). It is not in `requirements.txt`.
 - The landing page planner form does not generate anything yet. It sends users to `/signup`, or to
   `/dashboard` when signed in.
-- The dashboard is a placeholder.
+- Weather warnings only check the **first stop** of the next trip on the overview (the trip page checks
+  every stop). Open-Meteo forecasts 7 days ahead, so trips further away show no forecast yet.
+- The budget hint (LKR per person per day: budget 8,000, comfort 20,000, luxury 50,000 in
+  `TRAVEL_STYLES`) is a rough guess, not real prices. Replace it when `price_plan()` exists.
+- The language preference is saved but the UI is English only.
+- Only 6 of the 16 destinations have photos; the others show a gradient (`PlaceImage`).
 
 ---
 
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-20: Gemini model switched to `gemini-3.5-flash-lite`
+- **Cause:** every plan fell back to the mock ("Gemini could not be reached"). The key was valid,
+  but Google returned 404: `gemini-2.5-flash` is no longer available to new users.
+- **Fix:** `GEMINI_MODEL=gemini-3.5-flash-lite` (Google's suggested replacement) in `backend/.env`,
+  `.env.example` and the default in `app/config.py`; README env table updated.
+- **Verified:** direct API call returns JSON; `plan_trip` on a Colombo → Kandy → Nuwara Eliya trip
+  returned `sources.ai = "gemini"` with no warnings. `gemini-3.5-flash` and `gemini-flash-latest`
+  answered 503 (high demand) at the time, so the lite model is also the more reliable choice.
+
+### 2026-12-20: Weather 502 fix (Open-Meteo timeouts)
+- **Cause:** Open-Meteo sometimes stalls past the old 8 s timeout, so `GET /api/weather/{slug}`
+  returned 502 when nothing was cached yet.
+- **Fix:** `app/routers/places.py` now fetches through `_fetch_json` (15 s timeout, one retry);
+  `app/planner/weather.py` timeout raised to 15 s (it still falls back to climate data).
+- **Also:** local `backend/.env` now sets `BUDGET_MODEL_DIR` to the `buget _predicter` folder
+  (the folder, not the `.pkl` path; the code appends `artifacts/budget_model.pkl`).
+- **Verified:** `get_weather("kandy")` and `get_weather("colombo")` return current weather and
+  7 days; the settings resolve the model file and it exists.
+
+### 2026-12-20: Trip planner pipeline with the cost model (mock APIs until keys are added)
+- **Backend:** new `app/planner/` package and `POST /api/trips/{id}/plan`. Builds up to 3 route
+  options, gets weather per stop and day, predicts transport cost with `budget_model.pkl` (all 23
+  inputs derived from route, dates and a vehicle profile), adds stay/food/activities, then Gemini
+  (or the mock planner) picks the route and writes the day plan. New settings in `config.py`,
+  `.env` and `.env.example`; `lightgbm`, `pandas`, `numpy` added to `requirements.txt`.
+- **Frontend:** `components/dashboard/TripPlan.jsx` replaces the "Coming in phase 2" card on the
+  trip page: vehicle and departure choice, route comparison, predicted cost vs budget, day-by-day
+  plan with rain warnings, tips, and the cost model's inputs. `api.planTrip` added.
+- **Verified:** pipeline run on sample trips (1–14 days, 1–20 travellers, bus and vehicle); fake keys
+  fall back to mock with warnings; endpoint called through FastAPI's TestClient as
+  `kasun@example.com` (200, bad time 422, unknown trip 404); `vite build` clean. Not yet checked:
+  real Gemini/Google keys, and the new card in a browser.
+
+### 2026-12-20: Traveller dashboard, phase 1 (no AI yet)
+- **Backend:** `catalog.py` (16 destinations with coordinates, allowed values), `UserPreferences` and
+  `Trip` models, and routers `profile.py`, `trips.py`, `places.py` (destinations + Open-Meteo weather,
+  standard library only, so no new dependency).
+- **Frontend:** onboarding after sign up; `DashboardLayout` (glass sidebar, mobile bottom nav);
+  Overview, My trips, 3-step trip form (create/edit, drafts), trip detail, profile. New shared pieces:
+  `lib/travel.js`, `ProfileContext`, `ui/Field.jsx`, `ui/States.jsx`, `components/dashboard/*`.
+  Removed the old placeholder `pages/Dashboard.jsx`. Sign up now goes to `/onboarding`.
+- **Verified:** API smoke test on SQLite (validation, owner-only 404, password change, live weather);
+  `npm run lint` and `npm run build` clean; headless Edge run of sign up → onboarding → plan trip →
+  draft → overview → trips → profile at 1440×900 and 390×844 with no console errors. The test
+  users were deleted afterwards.
+
+### 2026-12-20: Dummy account seed script
+- Added `backend/seed_dummy_users.py`, which creates 4 test users (password `Test@1234`) and skips
+  existing emails. Documented in section 4.2.
+- Found that `localhost:5432` refused connections: the PostgreSQL 19 service (port 5432) was stopped,
+  and only PostgreSQL 18 (port 5433) was running. Starting the service needs an admin shell.
+- The owner then pointed `DATABASE_URL` at PostgreSQL 18 (port 5433). The script was run there:
+  4 users created, and logging in as `kasun@example.com` through `/api/auth/login` succeeded.
+
+### 2026-12-18: AI architecture designed (no code yet)
+- Chose a hybrid design: one Gemini planner with tool agents (weather, route, places, safety, budget)
+  and a re-plan monitor, instead of four separate LLM agents. See "Planned AI architecture" in
+  section 1 and the diagram page linked there.
+- No source files changed.
 
 ### 2026-12-18: README rewritten as the project handbook
 - This file now records status, structure, API, design system, decisions, conventions, gotchas and
