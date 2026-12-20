@@ -1,6 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+from .catalog import DESTINATION_BY_SLUG, INTERESTS
 
 
 class UserCreate(BaseModel):
@@ -28,3 +31,101 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+# ---- Profile and preferences ----
+
+Interest = Literal[tuple(INTERESTS)]  # type: ignore[valid-type]
+
+
+def _check_slug(slug: str) -> str:
+    if slug not in DESTINATION_BY_SLUG:
+        raise ValueError(f"Unknown destination: {slug}")
+    return slug
+
+
+def _dedupe(items: list) -> list:
+    return list(dict.fromkeys(items))
+
+
+class PreferencesIn(BaseModel):
+    home_city: str
+    interests: list[Interest] = Field(default_factory=list, max_length=len(INTERESTS))
+    travel_style: Literal["budget", "comfort", "luxury"] = "comfort"
+    default_travelers: int = Field(default=1, ge=1, le=50)
+    language: Literal["en", "si", "ta"] = "en"
+
+    _home = field_validator("home_city")(_check_slug)
+    _interests = field_validator("interests")(_dedupe)
+
+
+class PreferencesOut(PreferencesIn):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProfileOut(BaseModel):
+    user: UserOut
+    preferences: PreferencesOut | None
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+# ---- Trips ----
+
+class TripIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    start_city: str
+    destinations: list[str] = Field(min_length=1, max_length=12)
+    start_date: date
+    end_date: date
+    travelers: int = Field(ge=1, le=50)
+    budget_lkr: int = Field(ge=0, le=100_000_000)
+    interests: list[Interest] = Field(default_factory=list, max_length=len(INTERESTS))
+    transport: Literal["private_vehicle", "public_transport", "train", "mixed"] = "mixed"
+    status: Literal["draft", "planned"] = "planned"
+    notes: str = Field(default="", max_length=2000)
+
+    _start = field_validator("start_city")(_check_slug)
+    _interests = field_validator("interests")(_dedupe)
+
+    @field_validator("destinations")
+    @classmethod
+    def _check_destinations(cls, v: list[str]) -> list[str]:
+        return _dedupe([_check_slug(s) for s in v])
+
+    @model_validator(mode="after")
+    def _check_dates(self):
+        if self.end_date < self.start_date:
+            raise ValueError("The end date must be on or after the start date")
+        if (self.end_date - self.start_date).days > 60:
+            raise ValueError("A trip can be at most 60 days long")
+        return self
+
+
+class TripOut(TripIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+# ---- Trip planner ----
+
+VEHICLE_SUBTYPES = ("Three_Wheeler", "Mini_Car", "Sedan_Car", "Compact_SUV", "Luxury_4x4_Jeep",
+                    "Flat_Roof_Van", "High_Roof_Van")
+
+
+class PlanOptions(BaseModel):
+    """Optional overrides; by default the planner picks the vehicle and leaves at 07:00."""
+
+    vehicle: Literal[VEHICLE_SUBTYPES] | None = None  # type: ignore[valid-type]
+    departure_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    travel_style: Literal["budget", "comfort", "luxury"] | None = None
