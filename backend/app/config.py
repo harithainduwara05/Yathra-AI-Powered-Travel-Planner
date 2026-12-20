@@ -14,6 +14,19 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
 
+    # Trip planner. Empty keys are fine: each service then falls back to built-in mock data,
+    # so the whole pipeline runs (and can be demoed) before real keys are added.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    google_maps_api_key: str = ""
+    # Folder holding features.py and artifacts/budget_model.pkl; empty = the repo's "buget _predicter"
+    budget_model_dir: str = ""
+    # Pump prices in LKR per litre (Ceypetco). Update when prices change.
+    fuel_price_petrol_92: float = 405.0
+    fuel_price_petrol_95: float = 490.0
+    fuel_price_auto_diesel: float = 397.0
+    fuel_price_super_diesel: float = 530.0
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
