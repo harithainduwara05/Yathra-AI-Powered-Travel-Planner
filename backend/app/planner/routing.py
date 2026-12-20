@@ -22,6 +22,7 @@ FIELD_MASK = ",".join([
     "routes.legs.distanceMeters", "routes.legs.duration", "routes.legs.staticDuration",
     "routes.legs.steps.distanceMeters", "routes.legs.steps.navigationInstruction.instructions",
 ])
+MAX_PATH_POINTS = 1500  # points sent to the map per route
 EXPRESSWAY_RE = re.compile(r"expressway|\bE0\d\b", re.IGNORECASE)
 
 
@@ -40,6 +41,42 @@ def shortest_order(stops: list[str], start: str) -> list[str]:
         order.append(here)
         left.remove(here)
     return order
+
+
+def decode_polyline(encoded: str) -> list[list[float]]:
+    """Google's encoded polyline → [[lat, lon], ...]."""
+    points, index, lat, lon = [], 0, 0, 0
+    while index < len(encoded):
+        for which in (0, 1):
+            shift = result = 0
+            while True:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if result & 1 else result >> 1
+            if which == 0:
+                lat += delta
+            else:
+                lon += delta
+        points.append([lat / 1e5, lon / 1e5])
+    return points
+
+
+def route_path(start: str, order: list[str], polyline: str | None) -> list[list[float]]:
+    """The road line for the map: Google's when there is one, otherwise straight lines between stops."""
+    if polyline:
+        try:
+            pts = decode_polyline(polyline)
+            if len(pts) < 2 or not all(5.5 <= lat <= 10.2 and 79.3 <= lon <= 82.2 for lat, lon in pts):
+                raise ValueError("path is not inside Sri Lanka")
+            step = -(-len(pts) // MAX_PATH_POINTS)  # keep the response small; the line still looks the same
+            return pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
+        except (IndexError, ValueError) as exc:
+            log.warning("Bad route polyline (%s); drawing straight lines", exc)
+    return [[geo.place(s)["lat"], geo.place(s)["lon"]] for s in [start, *order, start]]
 
 
 def traffic_level(ratio: float) -> str:

@@ -150,5 +150,5 @@ def plan(facts: dict, api_key: str, model: str) -> tuple[dict, str, str | None]:
             return gemini_plan(api_key, model, facts), "gemini", None
         except Exception as exc:  # noqa: BLE001
             log.warning("Gemini failed, using mock planner: %s", exc)
-            return mock_plan(facts), "mock", "Gemini could not be reached, so a basic plan was made instead."
+            return mock_plan(facts), "mock", "YATHRA AI could not be reached, so a basic plan was made instead."
     return mock_plan(facts), "mock", None

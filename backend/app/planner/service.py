@@ -50,7 +50,8 @@ def day_plan(route: dict, start_slug: str, weather_by_slug: dict, start_date, tr
     return days
 
 
-def plan_trip(trip, style: str, vehicle: str | None, departure: str) -> dict:
+def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: bool = True) -> dict:
+    """use_ai=False skips the LLM and writes the day plan with the built-in planner (used by YATHRA AI chat)."""
     s = get_settings()
     trip_days = (trip.end_date - trip.start_date).days + 1
     hh, mm = (int(x) for x in departure.split(":"))
@@ -110,7 +111,7 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str) -> dict:
         "day_plan": {r["id"]: r["days"] for r in routes},
         "budget": {"user_budget": trip.budget_lkr or None, "other_costs": extras},
     }
-    result, ai_source, w = ai.plan(facts, s.gemini_api_key, s.gemini_model)
+    result, ai_source, w = ai.plan(facts, s.gemini_api_key if use_ai else "", s.gemini_model)
     if w:
         warnings.append(w)
     chosen = next(r for r in routes if r["id"] == result["recommended_route_id"])
@@ -148,7 +149,11 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str) -> dict:
             "distance_km": r["distance_km"], "expressway_km": r["expressway_km"], "drive_hours": r["drive_hours"],
             "traffic_level": r["traffic_level"], "weather_risk": r["weather_risk"], "score": r["score"],
             "transport_cost": r["transport_cost"], "vehicle_cost": r["vehicle_cost"],
-            "legs": r["legs"], "polyline": r["polyline"], "model_inputs": r["model_inputs"],
+            "legs": r["legs"], "model_inputs": r["model_inputs"],
+            "path": routing.route_path(trip.start_city, r["order"], r["polyline"]),
+            "path_source": "road" if r["polyline"] else "straight",
+            "points": [{"slug": x, "name": geo.place(x)["name"], "lat": geo.place(x)["lat"], "lon": geo.place(x)["lon"]}
+                       for x in [trip.start_city, *r["order"]]],
         } for r in routes],
         "recommended_route_id": chosen["id"],
         "recommendation_reason": result["reason"],
