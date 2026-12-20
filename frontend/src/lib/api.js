@@ -48,4 +48,19 @@ export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
   me: () => request('/api/auth/me', { auth: true }),
+
+  profile: () => request('/api/profile', { auth: true }),
+  updateProfile: (payload) => request('/api/profile', { method: 'PATCH', body: payload, auth: true }),
+  savePreferences: (payload) => request('/api/profile/preferences', { method: 'PUT', body: payload, auth: true }),
+  changePassword: (payload) => request('/api/profile/password', { method: 'POST', body: payload, auth: true }),
+
+  trips: () => request('/api/trips', { auth: true }),
+  trip: (id) => request(`/api/trips/${id}`, { auth: true }),
+  createTrip: (payload) => request('/api/trips', { method: 'POST', body: payload, auth: true }),
+  updateTrip: (id, payload) => request(`/api/trips/${id}`, { method: 'PUT', body: payload, auth: true }),
+  deleteTrip: (id) => request(`/api/trips/${id}`, { method: 'DELETE', auth: true }),
+  planTrip: (id, options = {}) => request(`/api/trips/${id}/plan`, { method: 'POST', body: options, auth: true }),
+
+  destinations: () => request('/api/destinations'),
+  weather: (slug) => request(`/api/weather/${slug}`),
 }
