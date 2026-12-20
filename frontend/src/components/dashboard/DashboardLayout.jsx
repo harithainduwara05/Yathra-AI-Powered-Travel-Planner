@@ -158,11 +158,13 @@ export default function DashboardLayout() {
       <img src="/images/nuwara-eliya.jpg" alt="" aria-hidden className="fixed inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" />
       <div className="fixed inset-0 -z-10 bg-[#eef6f5]/70" />
 
-      {/* Glass top bar, same look as the landing page navbar */}
-      <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
-        <nav className="glass-strong mx-auto flex max-w-7xl items-center justify-between rounded-[1.6rem] px-4 py-2 sm:px-6" aria-label="Dashboard">
-          <Logo />
-          <ProfileMenu onAssistant={() => setAssistantOpen(true)} />
+      {/* Glass top bar, same look as the landing page navbar and as wide as the page content */}
+      <header className="sticky top-0 z-40 pt-3 sm:pt-4">
+        <nav className="container-page" aria-label="Dashboard">
+          <div className="glass-strong flex items-center justify-between rounded-[1.6rem] px-4 py-2 sm:px-5">
+            <Logo />
+            <ProfileMenu onAssistant={() => setAssistantOpen(true)} />
+          </div>
         </nav>
       </header>
 

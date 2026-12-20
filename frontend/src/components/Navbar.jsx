@@ -64,9 +64,11 @@ export default function Navbar() {
   )
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+    // container-page: same width as the page sections, so the bar lines up with the content
+    <header className="fixed inset-x-0 top-0 z-50 pt-3 sm:pt-4">
+      <div className="container-page">
       <nav
-        className={`mx-auto flex max-w-7xl items-center justify-between rounded-[1.6rem] px-4 py-2.5 transition-all duration-500 sm:px-6 ${
+        className={`flex items-center justify-between rounded-[1.6rem] px-4 py-2.5 transition-all duration-500 sm:px-6 ${
           scrolled || open ? 'glass-strong' : 'border border-transparent'
         }`}
         aria-label="Main"
@@ -110,7 +112,7 @@ export default function Navbar() {
       {/* Mobile menu */}
       <div
         id="mobile-menu"
-        className={`mx-auto mt-2 max-w-7xl origin-top transition-all duration-300 lg:hidden ${
+        className={`mt-2 origin-top transition-all duration-300 lg:hidden ${
           open ? 'scale-y-100 opacity-100' : 'pointer-events-none scale-y-95 opacity-0'
         }`}
       >
@@ -132,6 +134,7 @@ export default function Navbar() {
           </ul>
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-ink/5 pt-3 [&>*]:h-12">{authButtons}</div>
         </div>
+      </div>
       </div>
     </header>
   )
