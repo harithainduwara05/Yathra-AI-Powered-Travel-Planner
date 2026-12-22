@@ -56,3 +56,22 @@ class Trip(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class TripPlan(Base):
+    """The last AI plan made for a trip, so it is still there after a refresh. One row per trip.
+
+    Its own table (like user_preferences) so create_all adds it without a migration. Deleted when
+    the trip's route, dates or group change, because the plan no longer fits.
+    """
+
+    __tablename__ = "trip_plans"
+
+    trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
+    options: Mapped[dict] = mapped_column(JSON, default=dict)  # vehicle, departure_time, travel_style asked for
+    plan: Mapped[dict] = mapped_column(JSON)  # the planner's full response
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+

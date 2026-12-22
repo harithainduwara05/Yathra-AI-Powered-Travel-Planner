@@ -5,13 +5,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Trip, User, UserPreferences
+from ..models import Trip, TripPlan, User, UserPreferences
 from ..planner.service import plan_trip
 from ..schemas import PlanOptions, TripIn, TripOut
 from ..security import get_current_user
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/trips", tags=["trips"])
+
+# Trip fields the plan depends on; changing any of them drops the saved plan
+PLAN_FIELDS = ("start_city", "destinations", "start_date", "end_date", "travelers", "transport")
 
 
 def _own_trip(trip_id: int, user: User, db: Session) -> Trip:
@@ -45,7 +48,13 @@ def get_trip(trip_id: int, user: User = Depends(get_current_user), db: Session =
 @router.put("/{trip_id}", response_model=TripOut)
 def update_trip(trip_id: int, data: TripIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     trip = _own_trip(trip_id, user, db)
-    for field, value in data.model_dump().items():
+    new = data.model_dump()
+    # A saved plan no longer fits once the route, dates or group change
+    if any(getattr(trip, f) != new[f] for f in PLAN_FIELDS):
+        saved = db.get(TripPlan, trip.id)
+        if saved is not None:
+            db.delete(saved)
+    for field, value in new.items():
         setattr(trip, field, value)
     trip.title = trip.title.strip()
     db.commit()
@@ -72,7 +81,26 @@ def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(
     prefs = db.get(UserPreferences, user.id)
     style = options.travel_style or (prefs.travel_style if prefs else "comfort")
     try:
-        return plan_trip(trip, style, options.vehicle, options.departure_time)
+        result = plan_trip(trip, style, options.vehicle, options.departure_time)
     except FileNotFoundError as exc:
         log.exception("Budget model missing")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The cost model is not available on the server") from exc
+    # Keep it, so the plan is still there after a refresh (replaces any earlier plan)
+    saved = db.get(TripPlan, trip.id)
+    if saved is None:
+        saved = TripPlan(trip_id=trip.id, plan=result, options=options.model_dump())
+        db.add(saved)
+    else:
+        saved.plan, saved.options = result, options.model_dump()
+    db.commit()
+    return {**result, "options": options.model_dump()}
+
+
+@router.get("/{trip_id}/plan")
+def saved_plan(trip_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The last plan made for this trip; 404 if none yet (or the trip changed since)."""
+    trip = _own_trip(trip_id, user, db)
+    saved = db.get(TripPlan, trip.id)
+    if saved is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No plan yet")
+    return {**saved.plan, "options": saved.options}

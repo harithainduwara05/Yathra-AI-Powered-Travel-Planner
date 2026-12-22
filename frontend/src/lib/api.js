@@ -60,6 +60,7 @@ export const api = {
   updateTrip: (id, payload) => request(`/api/trips/${id}`, { method: 'PUT', body: payload, auth: true }),
   deleteTrip: (id) => request(`/api/trips/${id}`, { method: 'DELETE', auth: true }),
   planTrip: (id, options = {}) => request(`/api/trips/${id}/plan`, { method: 'POST', body: options, auth: true }),
+  savedPlan: (id) => request(`/api/trips/${id}/plan`, { auth: true }),
 
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
 

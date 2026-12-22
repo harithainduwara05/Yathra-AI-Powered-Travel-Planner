@@ -60,6 +60,7 @@ _Last updated: 2026-12-20_
 | Forgot password | ⛔ UI only: shows a "not available yet" notice |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
 | YATHRA AI chat (side panel on every dashboard page, `POST /api/chat`) | ✅ Done: LLM with tools (destinations, weather, cost model, my trips, save trip); text and voice (English/Sinhala) |
+| Saved trip plans | ✅ Done: the last plan per trip is stored (`trip_plans`) and reloads after a refresh; dropped when the route, dates or group change |
 | Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
 | Maps API (Google Routes) | 🟡 Code done, untested with a real key; mock router used until `GOOGLE_MAPS_API_KEY` is set |
 | News API | ⛔ Not started |
@@ -316,7 +317,8 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | GET | `/api/trips` | Bearer | | the user's trips, by start date |
 | POST | `/api/trips` | Bearer | trip | `201` trip |
 | GET / PUT / DELETE | `/api/trips/{id}` | Bearer | trip (PUT) | trip / trip / `204`; `404` if missing **or another user's** |
-| POST | `/api/trips/{id}/plan` | Bearer | optional `{vehicle, departure_time "HH:MM", travel_style}` | `{sources, warnings, settings, routes[], recommended_route_id, recommendation_reason, budget, weather[], itinerary[], tips[]}`; `404` if not the user's trip |
+| POST | `/api/trips/{id}/plan` | Bearer | optional `{vehicle, departure_time "HH:MM", travel_style}` | `{sources, warnings, settings, routes[], recommended_route_id, recommendation_reason, budget, weather[], itinerary[], tips[]}`; also saved as the trip's plan (replaces the old one); `404` if not the user's trip |
+| GET | `/api/trips/{id}/plan` | Bearer | | the saved plan + `options`; `404` if none yet |
 | POST | `/api/chat` | Bearer | `{message, history[], voice}` (history = the last reply's `history`) | `{reply, history[], actions[]}`; action `trip_created` has `trip_id`. `503` if the LLM is down or has no key |
 | GET | `/api/destinations` | none | | the 16 destinations in `catalog.py` |
 | GET | `/api/weather/{slug}` | none | | `{name, current, daily[7]}` from Open-Meteo; `502` if it is down and nothing is cached |
@@ -480,6 +482,17 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-22: Saved trip plans
+- `POST /api/trips/{id}/plan` now stores the result in the new `trip_plans` table and
+  `GET /api/trips/{id}/plan` returns it, so the plan (and the vehicle/time chosen) is back after a
+  refresh (`TripPlan.jsx` loads it on open). Editing the trip's route, dates, travellers or
+  transport drops the saved plan; other edits (title, notes) keep it.
+- A first "journey mode" (live GPS on the map with turn-by-turn directions) was built and then
+  removed at the owner's request, to be redesigned later. The `journeys` table it created
+  (with a row or two from testing) may still be in local databases; nothing uses it now.
+- **Verified:** plan → reload → same plan (API and in headless Chrome after a page reload); notes
+  edit keeps it, route edit drops it; `vite build` and `oxlint` clean.
 
 ### 2026-12-21: "Your journey begins" login animation
 - After a successful login (only then), in about 2.9 s: the logo hops off the card and drops to

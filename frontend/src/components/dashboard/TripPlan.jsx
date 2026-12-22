@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   BadgeCheck, Car, ChevronDown, CloudRain, Gauge, Lightbulb, Route, TriangleAlert, Van, Wallet,
 } from 'lucide-react'
@@ -159,6 +159,23 @@ export default function TripPlan({ trip }) {
   const [vehicle, setVehicle] = useState('')
   const [departure, setDeparture] = useState('07:00')
   const [picked, setPicked] = useState(null) // route shown on the map; null = the recommended one
+  const [restoring, setRestoring] = useState(true)
+
+  // The last plan is saved on the server, so it comes back after a refresh
+  useEffect(() => {
+    let live = true
+    api.savedPlan(trip.id)
+      .catch((err) => { if (err.status !== 404) throw err; return null }) // 404: no plan yet
+      .then((saved) => {
+        if (!live || !saved) return
+        setPlan(saved)
+        setVehicle(saved.options?.vehicle ?? '')
+        setDeparture(saved.options?.departure_time ?? '07:00')
+      })
+      .catch((err) => live && setError(err.message))
+      .finally(() => live && setRestoring(false))
+    return () => { live = false }
+  }, [trip.id])
 
   async function generate() {
     setLoading(true)
@@ -199,7 +216,7 @@ export default function TripPlan({ trip }) {
       </div>
 
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
-      {loading && !plan && <div className="mt-6 grid place-items-center"><Spinner /></div>}
+      {(loading || restoring) && !plan && <div className="mt-6 grid place-items-center"><Spinner /></div>}
 
       {plan && (
         <div className={`mt-6 flex flex-col gap-5 transition ${loading ? 'opacity-50' : ''}`}>
