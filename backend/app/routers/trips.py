@@ -1,11 +1,11 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Trip, TripPlan, User, UserPreferences
+from ..models import PartnerRecommendation, Trip, TripPlan, User, UserPreferences
 from ..planner.service import plan_trip
 from ..schemas import PlanOptions, TripIn, TripOut
 from ..security import get_current_user
@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/trips", tags=["trips"])
 
 # Trip fields the plan depends on; changing any of them drops the saved plan
-PLAN_FIELDS = ("start_city", "destinations", "start_date", "end_date", "travelers", "transport")
+PLAN_FIELDS = ("start_city", "destinations", "start_date", "end_date", "travelers", "transport", "budget_lkr", "interests")
 
 
 def _own_trip(trip_id: int, user: User, db: Session) -> Trip:
@@ -49,11 +49,12 @@ def get_trip(trip_id: int, user: User = Depends(get_current_user), db: Session =
 def update_trip(trip_id: int, data: TripIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     trip = _own_trip(trip_id, user, db)
     new = data.model_dump()
-    # A saved plan no longer fits once the route, dates or group change
+    # A saved plan no longer fits once the route, dates, group, budget or interests change
     if any(getattr(trip, f) != new[f] for f in PLAN_FIELDS):
         saved = db.get(TripPlan, trip.id)
         if saved is not None:
             db.delete(saved)
+        db.execute(delete(PartnerRecommendation).where(PartnerRecommendation.trip_id == trip.id))
     for field, value in new.items():
         setattr(trip, field, value)
     trip.title = trip.title.strip()
@@ -81,7 +82,7 @@ def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(
     prefs = db.get(UserPreferences, user.id)
     style = options.travel_style or (prefs.travel_style if prefs else "comfort")
     try:
-        result = plan_trip(trip, style, options.vehicle, options.departure_time)
+        result = plan_trip(trip, style, options.vehicle, options.departure_time, db=db)
     except FileNotFoundError as exc:
         log.exception("Budget model missing")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The cost model is not available on the server") from exc
@@ -92,6 +93,10 @@ def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(
         db.add(saved)
     else:
         saved.plan, saved.options = result, options.model_dump()
+    # So partners can see how many trips their services are in
+    db.execute(delete(PartnerRecommendation).where(PartnerRecommendation.trip_id == trip.id))
+    for service_id in {p["service_id"] for p in result["partners"]["picks"]}:
+        db.add(PartnerRecommendation(trip_id=trip.id, service_id=service_id))
     db.commit()
     return {**result, "options": options.model_dump()}
 

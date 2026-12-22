@@ -202,3 +202,52 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-exit .auth-card, .auth-exit :is(.auth-title, .auth-subtitle, .auth-footer, .auth-body > *, .auth-body form > *) { animation: none; }
 }
+
+/* Partner surfaces use a lighter canvas so page headings stay legible outside cards. */
+.partner-ui {
+  --color-ink-muted: #49666a;
+  --color-brand-700: #04644e;
+  --shadow-glass-lg: 0 8px 28px -12px rgb(12 62 60 / 18%);
+}
+.partner-ui .from-brand-600.to-teal-500 {
+  --tw-gradient-from: #047857;
+  --tw-gradient-to: #006b68;
+}
+.partner-dashboard {
+  background: #e7f3f1;
+  overflow-wrap: anywhere;
+}
+.partner-dashboard::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, rgb(240 249 247 / 94%), rgb(222 241 244 / 84%)),
+              url('/images/partner-garden.jpg') center / cover;
+  filter: blur(14px);
+}
+.partner-dashboard .glass-strong {
+  background-color: rgb(255 255 255 / 82%);
+  backdrop-filter: blur(18px);
+}
+.partner-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 42rem);
+}
+@media (width < 400px) {
+  .partner-tabs a { font-size: 0.6875rem; }
+}
+.partner-ui button[aria-pressed="true"].bg-brand-600 {
+  background-color: var(--color-brand-700);
+}
+@media (width < 640px) {
+  .booking-tabs button {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 2px;
+    font-size: .75rem;
+    min-height: 44px;
+  }
+}

@@ -8,7 +8,7 @@ const quickLinks = [
   ['AI Planner', '#planner'],
   ['How it works', '#about'],
 ]
-const featureLinks = ['AI itineraries', 'Weather updates', 'Safety alerts', 'Budget planning', 'Local businesses']
+const featureLinks = ['AI itineraries', 'Weather updates', 'Safety alerts', 'Budget planning', 'Local businesses'].map((f) => [f, '#features'])
 const YEAR = new Date().getFullYear()
 const socials = [
   ['Facebook', FacebookIcon],
@@ -17,17 +17,23 @@ const socials = [
   ['YouTube', YoutubeIcon],
 ]
 
-export default function Footer() {
+/** The props are for the partner site; without them this is the main site's footer. */
+export default function Footer({
+  logo = {},
+  about = 'AI-powered journeys across Sri Lanka that adapt to weather, safety and your budget, and connect you with the local businesses along the way.',
+  links = quickLinks,
+  secondTitle = 'Features',
+  secondLinks = featureLinks,
+}) {
   return (
     <footer id="contact" className="relative mt-24 scroll-mt-24 overflow-hidden bg-deep text-white/75">
       <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-brand-500/20 blur-3xl" />
 
       <div className="container-page relative grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
         <div>
-          <Logo light />
+          <Logo light {...logo} />
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">
-            AI-powered journeys across Sri Lanka that adapt to weather, safety and your budget, and connect you with the
-            local businesses along the way.
+            {about}
           </p>
           <div className="mt-6 flex gap-2.5">
             {socials.map(([label, Icon]) => (
@@ -46,17 +52,17 @@ export default function Footer() {
         <nav aria-label="Quick links">
           <h3 className="text-sm font-bold uppercase tracking-wider text-white">Quick links</h3>
           <ul className="mt-5 space-y-3 text-sm">
-            {quickLinks.map(([label, href]) => (
+            {links.map(([label, href]) => (
               <li key={label}><a href={href} className="transition hover:text-brand-300">{label}</a></li>
             ))}
           </ul>
         </nav>
 
         <div>
-          <h3 className="text-sm font-bold uppercase tracking-wider text-white">Features</h3>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-white">{secondTitle}</h3>
           <ul className="mt-5 space-y-3 text-sm">
-            {featureLinks.map((f) => (
-              <li key={f}><a href="#features" className="transition hover:text-brand-300">{f}</a></li>
+            {secondLinks.map(([label, href]) => (
+              <li key={label}><a href={href} className="transition hover:text-brand-300">{label}</a></li>
             ))}
           </ul>
         </div>

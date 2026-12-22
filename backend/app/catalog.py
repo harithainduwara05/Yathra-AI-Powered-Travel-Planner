@@ -47,3 +47,24 @@ TRAVEL_STYLES = ["budget", "comfort", "luxury"]
 LANGUAGES = ["en", "si", "ta"]
 TRANSPORT_MODES = ["private_vehicle", "public_transport", "train", "mixed"]
 TRIP_STATUSES = ["draft", "planned"]
+
+# ---- Partner services ----
+# group: which part of a trip plan the category fills (see planner/partners.py)
+# units: how a price may be charged. night = per room, day = per vehicle, person = per head, group = per group
+PARTNER_CATEGORIES = {
+    "accommodation": {"group": "stay", "units": ["night"]},
+    "restaurant": {"group": "food", "units": ["person"]},
+    "vehicle": {"group": "vehicle", "units": ["day"]},
+    "guide": {"group": "experience", "units": ["group", "person"]},
+    "activity": {"group": "experience", "units": ["person", "group"]},
+    "wellness": {"group": "experience", "units": ["person"]},
+    "photography": {"group": "experience", "units": ["group"]},
+}
+PARTNER_FEATURES = [
+    "wifi", "air_conditioning", "hot_water", "parking", "pool", "breakfast", "kitchen", "scenic_view",
+    "family_friendly", "wheelchair_access", "pet_friendly",
+    "sri_lankan", "western", "seafood", "vegetarian", "vegan", "halal",
+    "driver_included", "fuel_included", "insurance", "luggage_space",
+    "equipment_included", "pickup", "meals_included", "licensed_guide",
+]
+PARTNER_LANGUAGES = ["en", "si", "ta", "de", "fr", "ru", "zh", "ja", "hi"]

@@ -12,3 +12,11 @@ All photographs are from Wikimedia Commons and are used under the licences liste
 - `login-ella-train.jpg`: Demodara Nine Arch Bridge (35564604554).jpg, by V. Epiney, CC BY-SA 2.0. https://commons.wikimedia.org/wiki/File:Demodara_Nine_Arch_Bridge_(35564604554).jpg
 - `signup-tea-hills.jpg`: SL NuwaraEDistrict asv2020-01 img01 Labukele tea field.jpg, by A.Savin, FAL. https://commons.wikimedia.org/wiki/File:SL_NuwaraEDistrict_asv2020-01_img01_Labukele_tea_field.jpg
 - `planner-coast.jpg`: Mirissa beach, Srilanka.jpg, by Abishek Palraj, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Mirissa_beach,_Srilanka.jpg
+- `partner-hero.jpg`: Hotel pool by the beach Sri Lanka.jpg, by psychoslave, CC BY-SA 4.0 (resized). https://commons.wikimedia.org/wiki/File:Hotel_pool_by_the_beach_Sri_Lanka.jpg
+- `partner-room.jpg`: Hotel room Sri Lanka Photo212.jpg, by psychoslave, CC BY-SA 4.0 (resized). https://commons.wikimedia.org/wiki/File:Hotel_room_Sri_Lanka_Photo212.jpg
+- `partner-food.jpg`: Sri Lankan rice and curry.jpg, by Kent Wang, CC BY 4.0 (resized). https://commons.wikimedia.org/wiki/File:Sri_Lankan_rice_and_curry.jpg
+- `partner-tuktuk.jpg`: Tuk-Tuk Sri Lanka.jpg, by Bernard Gagnon, CC BY-SA 3.0 (resized). https://commons.wikimedia.org/wiki/File:Tuk-Tuk_Sri_Lanka.jpg
+- `partner-safari.jpg`: Safari - Yala NP.jpg, by Dan arndt, CC BY-SA 4.0 (resized). https://commons.wikimedia.org/wiki/File:Safari_-_Yala_NP.jpg
+- `partner-garden.jpg`: Hotel garden by the beach Sri Lanka Photo214.jpg, by psychoslave, CC BY-SA 4.0 (resized). https://commons.wikimedia.org/wiki/File:Hotel_garden_by_the_beach_Sri_Lanka_Photo214.jpg
+- `partner-hike.jpg`: Ella Rock, Sri Lanka.jpg, by Madhawa Dunuwila, CC BY-SA 4.0 (resized). https://commons.wikimedia.org/wiki/File:Ella_Rock,_Sri_Lanka.jpg
+- `partner-dance.jpg`: Kandyan Dance Kandy Sri Lanka 1.jpg, by Philip Nalangan, CC BY-SA 4.0 (resized). https://commons.wikimedia.org/wiki/File:Kandyan_Dance_Kandy_Sri_Lanka_1.jpg

@@ -5,12 +5,13 @@
       → weather     Open-Meteo / monsoon climate, per stop and day
       → cost        budget_model.pkl for transport + rule-based stay, food, activities
       → AI          Gemini / mock: choose the route and write the day-by-day plan
+      → partners    registered businesses near the stops that are free and fit the budget
 """
 
 from datetime import datetime, time, timedelta, timezone
 
 from ..config import get_settings
-from . import ai, budget, geo, routing, weather
+from . import ai, budget, geo, partners, routing, weather
 
 COLOMBO_TZ = timezone(timedelta(hours=5, minutes=30))
 RISK_POINTS = {"low": 0, "medium": 1, "high": 2}
@@ -50,8 +51,12 @@ def day_plan(route: dict, start_slug: str, weather_by_slug: dict, start_date, tr
     return days
 
 
-def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: bool = True) -> dict:
-    """use_ai=False skips the LLM and writes the day plan with the built-in planner (used by YATHRA AI chat)."""
+def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: bool = True, db=None) -> dict:
+    """use_ai=False skips the LLM and writes the day plan with the built-in planner (used by YATHRA AI chat).
+
+    With a db session the plan also gets partner services (`partners`). The main `budget` stays the
+    average-based estimate; `partners.budget` is the same total with the partners' real prices.
+    """
     s = get_settings()
     trip_days = (trip.end_date - trip.start_date).days + 1
     hh, mm = (int(x) for x in departure.split(":"))
@@ -124,6 +129,15 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
         "risk": by_day[d["day"]]["risk"],
     } for d in result["days"]]
 
+    # 5. Partners on the chosen route
+    matched = partners.match(
+        db, trip, chosen["days"], chosen["distance_km"], extras, chosen["transport_cost"],
+        hire=trip.transport == "mixed" and not vehicle,
+    ) if db is not None else {"picks": [], "budget": None}
+    lines = partners.day_lines(matched["picks"])
+    for d in itinerary:
+        d["activities"] = [*d["activities"], *lines.get(d["day"], [])]
+
     total = totals(chosen)
     user_budget = trip.budget_lkr or None
     v = budget.VEHICLES[subtype]
@@ -167,6 +181,7 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
             "verdict": None if not user_budget else (
                 "over" if total["low"] > user_budget else "tight" if total["estimate"] > user_budget else "within"),
         },
+        "partners": matched,
         "weather": list(weather_by_slug.values()),
         "itinerary": itinerary,
         "tips": result["tips"],

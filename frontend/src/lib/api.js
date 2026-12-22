@@ -14,8 +14,12 @@ export const tokenStore = {
   },
 }
 
+/** Full address of a photo stored by the backend ('/uploads/…'). */
+export const mediaUrl = (path) => (path?.startsWith('/uploads/') ? `${API_URL}${path}` : path)
+
 async function request(path, { method = 'GET', body, auth = false } = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  const isForm = body instanceof FormData // the browser sets the content type of file uploads itself
+  const headers = isForm ? {} : { 'Content-Type': 'application/json' }
   if (auth) {
     const token = tokenStore.get()
     if (token) headers.Authorization = `Bearer ${token}`
@@ -26,7 +30,7 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: isForm ? body : body ? JSON.stringify(body) : undefined,
     })
   } catch {
     throw new Error('Cannot reach the server. Is the backend running?')
@@ -63,6 +67,22 @@ export const api = {
   savedPlan: (id) => request(`/api/trips/${id}/plan`, { auth: true }),
 
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
+
+  partnerBusinesses: () => request('/api/partners/businesses', { auth: true }),
+  createBusiness: (payload) => request('/api/partners/businesses', { method: 'POST', body: payload, auth: true }),
+  updateBusiness: (id, payload) => request(`/api/partners/businesses/${id}`, { method: 'PUT', body: payload, auth: true }),
+  createService: (businessId, payload) => request(`/api/partners/businesses/${businessId}/services`, { method: 'POST', body: payload, auth: true }),
+  updateService: (id, payload) => request(`/api/partners/services/${id}`, { method: 'PUT', body: payload, auth: true }),
+  deleteService: (id) => request(`/api/partners/services/${id}`, { method: 'DELETE', auth: true }),
+  blockDates: (serviceId, payload) => request(`/api/partners/services/${serviceId}/blocks`, { method: 'POST', body: payload, auth: true }),
+  unblockDates: (id) => request(`/api/partners/blocks/${id}`, { method: 'DELETE', auth: true }),
+  partnerBookings: (businessId) => request(`/api/partners/businesses/${businessId}/bookings`, { auth: true }),
+  replyBooking: (id, payload) => request(`/api/partners/bookings/${id}/reply`, { method: 'POST', body: payload, auth: true }),
+  uploadPartnerImage: (file) => {
+    const body = new FormData()
+    body.append('file', file)
+    return request('/api/partners/images', { method: 'POST', body, auth: true })
+  },
 
   destinations: () => request('/api/destinations'),
   weather: (slug) => request(`/api/weather/${slug}`),
