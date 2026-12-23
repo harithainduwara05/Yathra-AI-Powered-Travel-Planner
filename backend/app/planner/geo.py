@@ -40,11 +40,15 @@ def model_province(slug: str) -> str:
     return MODEL_PROVINCE[place(slug)["province"]]
 
 
-def haversine_km(a: str, b: str) -> float:
-    p, q = place(a), place(b)
-    lat1, lon1, lat2, lon2 = map(math.radians, (p["lat"], p["lon"], q["lat"], q["lon"]))
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    lat1, lon1, lat2, lon2 = map(math.radians, (lat1, lon1, lat2, lon2))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
     return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def haversine_km(a: str, b: str) -> float:
+    p, q = place(a), place(b)
+    return distance_km(p["lat"], p["lon"], q["lat"], q["lon"])
 
 
 def expressway_km(a: str, b: str, road_km: float) -> float:

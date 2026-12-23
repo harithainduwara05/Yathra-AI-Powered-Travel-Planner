@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -26,6 +27,15 @@ class Settings(BaseSettings):
     fuel_price_petrol_95: float = 490.0
     fuel_price_auto_diesel: float = 397.0
     fuel_price_super_diesel: float = 530.0
+
+    # Partner site: with no admin panel yet, new businesses go live at once. Set to false to hold them
+    # as "pending" (the planner only uses "approved" ones).
+    partner_auto_approve: bool = True
+    upload_dir: str = ""  # empty = backend/uploads
+
+    @property
+    def upload_path(self) -> Path:
+        return Path(self.upload_dir) if self.upload_dir else Path(__file__).resolve().parents[1] / "uploads"
 
     @property
     def cors_origin_list(self) -> list[str]:

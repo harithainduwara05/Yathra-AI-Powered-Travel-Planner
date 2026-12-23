@@ -42,7 +42,7 @@ From the proposal:
 
 ## 1. Project status
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-22_
 
 | Area | Status |
 |---|---|
@@ -64,8 +64,11 @@ _Last updated: 2026-12-20_
 | Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
 | Maps API (Google Routes) | 🟡 Code done, untested with a real key; mock router used until `GOOGLE_MAPS_API_KEY` is set |
 | News API | ⛔ Not started |
-| Partner (local business) portal | ⛔ Not started |
-| Tests | ⛔ No automated test suite yet (manual and scripted smoke tests only) |
+| Partner site (`/partners`, join steps, dashboard) | ✅ Done: linked from main desktop and mobile navigation, 6-step sign-up, bookings, services with prices, photos and blocked dates |
+| Partners in AI trip plans | ✅ Done: matched by place, dates, group size and budget; shown as lines in the day plan and used by YATHRA AI chat |
+| Partner booking requests from travellers | 🟡 API only (`/api/bookings`): the traveller pages have no booking button or "my bookings" yet |
+| Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
+| Tests | 🟡 Partner matching and bookings only (`backend/tests/`, 11 tests); the rest is manual |
 | Database migrations | ⛔ None: tables are created with `create_all` on startup |
 
 **Suggested next steps (phase 2):** add real Gemini and Google Maps keys and test them, save
@@ -113,6 +116,19 @@ distances and costs, with errors passing from one agent to the next.
 
 ---
 
+### Partner matching (implemented 2026-12-22)
+
+`backend/app/planner/partners.py` uses fixed rules, not the LLM, so prices and partners are never invented:
+
+1. **Filter:** approved and not paused, within 25 km of a stop (or the stop is in its service areas),
+   free on those dates (`app/availability.py`), and large enough for the group.
+2. **Score:** price against the budget 40, distance 25, shared interests 20, complete listing 15.
+3. **Fit the budget:** picks are kept only while the total stays inside the trip budget.
+
+`plan_trip` returns the picks in `partners: {picks, budget}` and adds a line for each to the day plan.
+The main `budget` is still the average-based estimate. YATHRA AI chat uses the same code through its
+`find_partners` tool.
+
 ## 2. Tech stack
 
 **Frontend** (`frontend/`)
@@ -154,6 +170,9 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │   ├── .env.example           ← copy to .env (never commit .env)
 │   ├── requirements.txt
 │   ├── seed_dummy_users.py    ← dev only: 4 test accounts
+│   ├── seed_demo_partners.py  ← dev only: 5 "(Demo)" businesses and bookings (`--remove` deletes them)
+│   ├── tests/                 ← python -m unittest discover tests
+│   ├── uploads/               ← partner photos (created on first upload, not committed)
 │   └── app/
 │       ├── main.py            ← FastAPI app, CORS, creates tables on startup, /api/health
 │       ├── config.py          ← Settings read from .env (pydantic-settings)
@@ -161,6 +180,8 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │       ├── catalog.py         ← destinations (16, with coordinates) and allowed preference values
 │       ├── models.py          ← SQLAlchemy models (User, UserPreferences, Trip)
 │       ├── schemas.py         ← Pydantic request and response models
+│       ├── partner_schemas.py ← the same for partners and bookings
+│       ├── availability.py    ← free places per day, units needed, booking price
 │       ├── security.py        ← bcrypt hashing, JWT create/verify, get_current_user
 │       ├── planner/           ← trip planner pipeline (see "Trip planner pipeline" in section 1)
 │       │   ├── service.py     ← orchestrates routes → weather → cost → AI
@@ -168,12 +189,15 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │       │   ├── weather.py     ← Open-Meteo or monsoon climate
 │       │   ├── budget.py      ← loads budget_model.pkl, vehicle profiles, 23 model inputs, other costs
 │       │   ├── ai.py          ← Gemini or mock planner
+│       │   ├── partners.py    ← partner matching (see "Partner matching" in section 1)
 │       │   └── geo.py         ← provinces, terrain, expressways, highlights per destination
 │       └── routers/
 │           ├── auth.py        ← /api/auth/register, /login, /me
 │           ├── profile.py     ← /api/profile (name, preferences, password)
 │           ├── trips.py       ← /api/trips CRUD (owner only) + /api/trips/{id}/plan
 │           ├── places.py      ← /api/destinations, /api/weather/{slug}
+│           ├── partners.py    ← /api/partners (photos, businesses, services, blocked dates, replies)
+│           ├── bookings.py    ← /api/bookings (traveller side)
 │           └── chat.py        ← /api/chat (YATHRA AI; logic in app/assistant.py)
 └── frontend/
     ├── .env.example           ← VITE_API_URL
@@ -189,6 +213,8 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
         ├── lib/api.js         ← fetch wrapper, token storage (remember me), all endpoints
         ├── lib/travel.js      ← labels (interests, styles, transport), date and LKR helpers, trip phase, weather codes
         ├── context/AuthContext.jsx   ← user, login, register, logout, session restore
+        ├── lib/partners.js    ← partner categories, units, form checks
+        ├── context/PartnerContext.jsx ← businesses, selected business, bookings (refreshed every 60 s)
         ├── context/ProfileContext.jsx ← preferences + destination list for signed-in pages
         ├── data/destinations.js      ← destination card content
         ├── components/
@@ -201,6 +227,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
         │   ├── dashboard/TripCard.jsx        ← trip card + PhaseBadge
         │   ├── dashboard/WeatherCard.jsx     ← weather card + useWeather hook
         │   ├── dashboard/PlaceImage.jsx      ← place photo, or a gradient when there is none
+        │   ├── partners/             ← PartnerLayout, PhotoUpload, LocationPicker, BusinessFields, ServiceFields, BookingCard
         │   ├── Navbar.jsx            ← glass navbar, scroll spy, mobile menu
         │   ├── Footer.jsx
         │   ├── Logo.jsx              ← "YATHRA" wordmark + "AI Travel Planner" tagline
@@ -214,6 +241,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
             ├── Login.jsx
             ├── Signup.jsx
             ├── Onboarding.jsx
+            ├── partners/      ← PartnerLanding, PartnerJoin, PartnerOverview, PartnerBookings, PartnerServices, PartnerBusiness
             └── dashboard/     ← Overview, Trips, TripForm (new + edit), TripDetail, Profile
 ```
 
@@ -251,6 +279,9 @@ uvicorn app.main:app --reload
 - Dummy accounts for local testing: `python seed_dummy_users.py` (from `backend`, venv active).
   Creates `kasun@`, `nimali@`, `tharindu@` and `sachini@example.com`, all with password `Test@1234`.
   Skips emails that already exist. Dev only: never run it against a real database.
+- Demo partners: `python seed_demo_partners.py` adds 5 businesses with bookings, plus `partner@` and
+  `traveller@example.com` (same password). `--remove` deletes them. Dev only.
+- Tests: `python -m unittest discover tests` (SQLite in memory, no keys needed).
 
 ### 4.3 Frontend
 
@@ -291,6 +322,8 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | |
 | `GOOGLE_MAPS_API_KEY` | empty | Needs the Routes API enabled. Empty = mock router |
 | `BUDGET_MODEL_DIR` | empty | Folder with `features.py` and `artifacts/budget_model.pkl`; empty = `buget _predicter/` |
+| `PARTNER_AUTO_APPROVE` | `true` | `false` leaves new businesses pending; there is no approval page yet |
+| `UPLOAD_DIR` | empty | Folder for partner photos; empty = `backend/uploads/` |
 | `FUEL_PRICE_PETROL_92`, `_PETROL_95`, `_AUTO_DIESEL`, `_SUPER_DIESEL` | `405`, `490`, `397`, `530` | LKR/l. Kept inside the range the cost model was trained on |
 
 **`frontend/.env`** (public: only `VITE_*` values reach the browser, so never put secrets here)
@@ -322,6 +355,17 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | POST | `/api/chat` | Bearer | `{message, history[], voice}` (history = the last reply's `history`) | `{reply, history[], actions[]}`; action `trip_created` has `trip_id`. `503` if the LLM is down or has no key |
 | GET | `/api/destinations` | none | | the 16 destinations in `catalog.py` |
 | GET | `/api/weather/{slug}` | none | | `{name, current, daily[7]}` from Open-Meteo; `502` if it is down and nothing is cached |
+| POST | `/api/partners/images` | Bearer | form field with one photo (JPG, PNG or WebP, up to 8 MB) | `201`; the photo is re-encoded and its EXIF data removed |
+| GET / POST | `/api/partners/businesses` | Bearer | business (POST) | the user's businesses with services / `201` business |
+| PUT | `/api/partners/businesses/{id}` | Bearer | business | business; `404` if not the owner's |
+| POST | `/api/partners/businesses/{id}/services` | Bearer | service | `201` service |
+| PUT / DELETE | `/api/partners/services/{id}` | Bearer | service (PUT) | service / `204` |
+| POST | `/api/partners/services/{id}/blocks` | Bearer | `{start_date, end_date}` | `201` blocked days |
+| DELETE | `/api/partners/blocks/{id}` | Bearer | | `204` |
+| GET | `/api/partners/businesses/{id}/bookings` | Bearer | | booking requests for the business |
+| POST | `/api/partners/bookings/{id}/reply` | Bearer | accept or decline, with an optional message | booking; `409` if the dates are full |
+| GET / POST | `/api/bookings` | Bearer | booking request (POST) | the traveller's bookings / `201` booking |
+| POST | `/api/bookings/{id}/cancel` | Bearer | | booking |
 
 - `user` = `{id, full_name, email, created_at}`
 - Trip body: `{title, start_city, destinations[] (ordered slugs, 1–12), start_date, end_date, travelers (1–50),
@@ -337,6 +381,10 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
   A separate table so `create_all` could add it to an existing database without a migration.
 - `trips(id, user_id→users, title, start_city, destinations JSON, start_date, end_date, travelers, budget_lkr,
   interests JSON, transport, status, notes, created_at, updated_at)`
+- `partner_businesses` (→users), `partner_services` (→businesses; price, unit, capacity, quantity),
+  `partner_blocks` (→services; closed days), `partner_bookings` (→businesses, services, users, trips;
+  pending | accepted | declined | cancelled) and `partner_recommendations` (which trips a service was
+  put in). All new tables, so `create_all` adds them without a migration.
 
 ---
 
@@ -356,6 +404,9 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | `/dashboard/trips/:id` | `dashboard/TripDetail.jsx` | Route, weather per stop (within 7 days), budget, AI placeholder |
 | `/dashboard/trips/:id/edit` | `dashboard/TripForm.jsx` | Same form, loads the trip |
 | `/dashboard/profile` | `dashboard/Profile.jsx` | |
+| `/partners` | `partners/PartnerLanding.jsx` | Public. Not linked from the main site yet |
+| `/partners/join` | `partners/PartnerJoin.jsx` | Account, then 6 steps; answers survive a refresh in the same tab |
+| `/partners/dashboard` | `partners/PartnerOverview.jsx` | Also `/services`, `/bookings` and `/business`; all share `PartnerLayout` |
 
 Signed-in routes are wrapped in `ProtectedRoute` (logged-out users go to `/login`) and `ProfileProvider`.
 | `*` | | Redirects to `/` |
@@ -417,6 +468,7 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 | `planner-coast.jpg` | AI planner section background |
 | `login-ella-train.jpg` | Login photo panel (Nine Arch Bridge) |
 | `signup-tea-hills.jpg` | Sign up photo panel (tea estate) |
+| `partner-*.jpg` (8) | Partner landing page and category cards |
 
 ---
 
@@ -455,6 +507,14 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 ## 10. Known issues and gotchas
 
+- New partner businesses go live without review until there is an admin page.
+- A login lasts 60 minutes and an expired token is not handled mid-session: requests fail until the
+  user logs in again.
+- The plan's main budget uses averages even when partners with real prices were picked.
+- Partners are matched around stops only, not along the road between them, and only near the 16
+  destinations in `catalog.py`.
+- Partner photos are on the local disk, and photos uploaded but never saved are not cleaned up.
+
 - YATHRA AI voice input uses the browser's Web Speech API: Chrome and Edge only (the mic is hidden
   elsewhere), it sends audio to the browser vendor's speech service, and Sinhala read-aloud needs a
   Sinhala voice installed (Singlish and English are read with an English voice).
@@ -482,6 +542,23 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-22: Partner navigation and responsive layout
+- Added For Partners to both main menus and adjusted contrast, glass panels, dashboard tabs,
+  booking filters and service actions across phone and desktop sizes.
+- Checked partner login, dashboard sections and the first two onboarding steps in Chromium
+  with a separate SQLite demo database. Frontend lint and build passed.
+
+### 2026-12-22: Partner site and partner matching
+- **Site:** `/partners` landing page, join steps (service, details, location, price, photos, review) and a
+  dashboard (overview, bookings, services, business) in the existing design system.
+- **Backend:** 5 `partner_*` tables, `/api/partners/*`, `/api/bookings`, photo upload, and matching in
+  `planner/partners.py` used by the trip planner and YATHRA AI chat. Changing a trip's budget or
+  interests now drops its saved plan too. New packages: `python-multipart`, `pillow`.
+- Travellers and partners share one account. Partners must accept a request; payment is made directly.
+- **Verified:** 11 unit tests; an HTTP run-through on SQLite; the join steps and dashboard in a browser
+  at 1366 px and 375 px; `vite build` and `oxlint` clean. **Not tested:** a live Gemini chat calling
+  `find_partners`, and bookings on PostgreSQL.
 
 ### 2026-12-22: Saved trip plans
 - `POST /api/trips/{id}/plan` now stores the result in the new `trip_plans` table and

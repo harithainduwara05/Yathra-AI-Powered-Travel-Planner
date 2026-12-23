@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { LogOut, Menu, X } from 'lucide-react'
+import { LogOut, Menu, Store, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import Logo from './Logo'
 import Button from './ui/Button'
@@ -80,7 +81,7 @@ export default function Navbar() {
             <li key={l.id}>
               <a
                 href={`#${l.id}`}
-                className={`relative rounded-full px-4 py-2 text-[15px] font-medium transition ${
+                className={`relative rounded-full px-2 py-2 text-sm xl:px-4 xl:text-[15px] font-medium transition ${
                   active === l.id ? 'text-brand-700' : 'text-ink-soft hover:text-ink'
                 }`}
                 aria-current={active === l.id ? 'true' : undefined}
@@ -94,6 +95,11 @@ export default function Navbar() {
               </a>
             </li>
           ))}
+          <li>
+            <Link to="/partners" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-50 px-3 py-2 text-sm font-bold text-brand-800 transition hover:bg-brand-100">
+              <Store className="h-4 w-4" />For Partners
+            </Link>
+          </li>
         </ul>
 
         <div className="hidden items-center gap-2.5 lg:flex">{authButtons}</div>
@@ -112,7 +118,8 @@ export default function Navbar() {
       {/* Mobile menu */}
       <div
         id="mobile-menu"
-        className={`mt-2 origin-top transition-all duration-300 lg:hidden ${
+        inert={!open}
+        className={`mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto origin-top transition-all duration-300 lg:hidden ${
           open ? 'scale-y-100 opacity-100' : 'pointer-events-none scale-y-95 opacity-0'
         }`}
       >
@@ -131,6 +138,11 @@ export default function Navbar() {
                 </a>
               </li>
             ))}
+            <li>
+              <Link to="/partners" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 font-bold text-brand-800">
+                <Store className="h-5 w-5" />For Partners
+              </Link>
+            </li>
           </ul>
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-ink/5 pt-3 [&>*]:h-12">{authButtons}</div>
         </div>

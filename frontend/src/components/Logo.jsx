@@ -22,16 +22,16 @@ export function LogoMark({ className = 'h-10 w-10' }) {
   )
 }
 
-export default function Logo({ light = false, className = '' }) {
+export default function Logo({ light = false, className = '', to = '/', tagline = 'AI Travel Planner' }) {
   return (
-    <Link to="/" className={`inline-flex items-center gap-2.5 ${className}`} aria-label="YATHRA home">
+    <Link to={to} className={`inline-flex items-center gap-2.5 ${className}`} aria-label="YATHRA home">
       <LogoMark />
       <span className="flex flex-col leading-none">
         <span className={`text-xl font-extrabold tracking-[0.14em] ${light ? 'text-white' : 'text-ink'}`}>
           YATH<span className={light ? 'text-brand-300' : 'text-brand-600'}>RA</span>
         </span>
         <span className={`mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${light ? 'text-white/60' : 'text-ink-muted'}`}>
-          AI Travel Planner
+          {tagline}
         </span>
       </span>
     </Link>

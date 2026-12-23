@@ -1,6 +1,8 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -75,3 +77,113 @@ class TripPlan(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+
+# ---- Partner site. All new tables, so create_all adds them to an existing database. ----
+
+class PartnerBusiness(Base):
+    """A partner's business. Any user can own several, and stays a normal traveller too."""
+
+    __tablename__ = "partner_businesses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(30), index=True)  # catalog.PARTNER_CATEGORIES
+    description: Mapped[str] = mapped_column(Text, default="")
+    phone: Mapped[str] = mapped_column(String(25))
+    whatsapp: Mapped[str] = mapped_column(String(25), default="")
+    email: Mapped[str] = mapped_column(String(255), default="")
+    website: Mapped[str] = mapped_column(String(255), default="")
+    languages: Mapped[list[str]] = mapped_column(JSON, default=list)
+    address: Mapped[str] = mapped_column(String(255))
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    # Destination slugs served besides the ones near the pin (guides, vehicles, activities)
+    service_areas: Mapped[list[str]] = mapped_column(JSON, default=list)
+    open_time: Mapped[str] = mapped_column(String(5), default="")  # check-in time for accommodation
+    close_time: Mapped[str] = mapped_column(String(5), default="")  # check-out time for accommodation
+    closed_days: Mapped[list[int]] = mapped_column(JSON, default=list)  # 0 = Monday
+    images: Mapped[list[str]] = mapped_column(JSON, default=list)  # first one is the cover
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | approved | rejected
+    active: Mapped[bool] = mapped_column(Boolean, default=True)  # the owner can pause it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PartnerService(Base):
+    """One thing a business sells: a room type, a meal, a vehicle, a tour."""
+
+    __tablename__ = "partner_services"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("partner_businesses.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+    price_lkr: Mapped[int] = mapped_column(Integer)
+    unit: Mapped[str] = mapped_column(String(10))  # night | day | person | group
+    capacity: Mapped[int] = mapped_column(Integer)  # people per room/vehicle/group; per day when unit = person
+    quantity: Mapped[int] = mapped_column(Integer, default=1)  # rooms, vehicles or groups at the same time
+    interests: Mapped[list[str]] = mapped_column(JSON, default=list)
+    features: Mapped[list[str]] = mapped_column(JSON, default=list)
+    duration_hours: Mapped[float | None] = mapped_column(Float, default=None)
+    km_per_day: Mapped[int | None] = mapped_column(Integer, default=None)  # vehicles: free km a day
+    extra_km_lkr: Mapped[int | None] = mapped_column(Integer, default=None)
+    images: Mapped[list[str]] = mapped_column(JSON, default=list)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PartnerBlock(Base):
+    """Dates (inclusive) on which a service cannot be booked."""
+
+    __tablename__ = "partner_blocks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("partner_services.id", ondelete="CASCADE"), index=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    note: Mapped[str] = mapped_column(String(120), default="")
+
+
+class PartnerBooking(Base):
+    """A traveller's booking request. Name, unit and total are copied so later edits do not change it."""
+
+    __tablename__ = "partner_bookings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("partner_businesses.id", ondelete="CASCADE"), index=True)
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("partner_services.id", ondelete="SET NULL"), index=True)
+    traveller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id", ondelete="SET NULL"))
+    service_name: Mapped[str] = mapped_column(String(120))
+    unit: Mapped[str] = mapped_column(String(10))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)  # check-out day when unit = night
+    guests: Mapped[int] = mapped_column(Integer)
+    units: Mapped[int] = mapped_column(Integer)
+    total_lkr: Mapped[int] = mapped_column(Integer)
+    phone: Mapped[str] = mapped_column(String(25))
+    message: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | accepted | declined | cancelled
+    reply: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PartnerRecommendation(Base):
+    """Which services the current plan of a trip uses, so partners can see when the AI picks them."""
+
+    __tablename__ = "partner_recommendations"
+    __table_args__ = (UniqueConstraint("trip_id", "service_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("partner_services.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
