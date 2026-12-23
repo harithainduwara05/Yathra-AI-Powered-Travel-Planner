@@ -16,11 +16,11 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
 
-    user = User(full_name=data.full_name.strip(), email=email, hashed_password=hash_password(data.password))
+    user = User(full_name=data.full_name.strip(), email=email, hashed_password=hash_password(data.password), role=data.role)
     db.add(user)
     db.commit()
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return TokenResponse(access_token=create_access_token(user.id, user.role), user=UserOut.model_validate(user))
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -28,7 +28,17 @@ def login(data: UserLogin, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     if user is None or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
-    return TokenResponse(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    if data.role is not None and user.role != data.role:
+        if data.role == "partner":
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "This email belongs to a traveller account. Please join with a separate partner account.",
+            )
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This email belongs to a partner account. Please use Partner Login, or sign up with a separate traveller account.",
+        )
+    return TokenResponse(access_token=create_access_token(user.id, user.role), user=UserOut.model_validate(user))
 
 
 @router.get("/me", response_model=UserOut)

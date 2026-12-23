@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .. import assistant
 from ..database import get_db
 from ..models import User
-from ..security import get_current_user
+from ..security import require_traveller
 
 router = APIRouter(prefix="/api/chat", tags=["assistant"])
 
@@ -20,7 +20,7 @@ class ChatIn(BaseModel):
 
 
 @router.post("")
-def chat(data: ChatIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def chat(data: ChatIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     """One turn with YATHRA AI. Returns the reply, the updated history and any actions (trip saved)."""
     try:
         return assistant.chat(user, db, data.history, data.message.strip(), data.voice)

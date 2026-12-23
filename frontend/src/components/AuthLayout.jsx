@@ -12,9 +12,26 @@ import { GoogleIcon } from './BrandIcons'
  * the screen height and its width follows its height, and the form spacing is fluid, so the
  * card fills the screen nicely without ever needing to scroll.
  */
-export default function AuthLayout({ image, imageAlt, imagePosition = 'center', caption, place, title, subtitle, children, footer, dense = false, exiting = false }) {
+export default function AuthLayout({
+  image,
+  imageAlt,
+  imagePosition = 'center',
+  caption,
+  place,
+  title,
+  subtitle,
+  children,
+  footer,
+  dense = false,
+  exiting = false,
+  backTo = '/',
+  backLabel = 'Back to home',
+  mobileBackLabel = 'Home',
+  logoProps = {},
+  className = '',
+}) {
   return (
-    <div className={`auth-shell ${dense ? 'auth-dense' : ''} ${exiting ? 'auth-exit' : ''} relative isolate flex min-h-[100svh] animate-page items-center justify-center overflow-hidden`}>
+    <div className={`auth-shell ${dense ? 'auth-dense' : ''} ${exiting ? 'auth-exit' : ''} ${className} relative isolate flex min-h-[100svh] animate-page items-center justify-center overflow-hidden`}>
       {/* Blurred photo fills the whole screen behind the card */}
       <img src={image} alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" style={{ objectPosition: imagePosition }} />
       <div className="absolute inset-0 -z-10 bg-[#eef6f5]/55" />
@@ -25,11 +42,11 @@ export default function AuthLayout({ image, imageAlt, imagePosition = 'center', 
           <img src={image} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: imagePosition }} />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/10 to-ink/25" />
           <Link
-            to="/"
+            to={backTo}
             className="glass-dark absolute left-6 top-6 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:bg-ink/50"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to home
+            {backLabel}
           </Link>
           <div className="absolute inset-x-8 bottom-[var(--block-gap)] text-white">
             <p className="-rotate-3 font-script text-[length:var(--caption-size)] leading-none [text-shadow:0_2px_18px_rgb(0_0_0_/_0.45)]">{caption}</p>
@@ -41,10 +58,10 @@ export default function AuthLayout({ image, imageAlt, imagePosition = 'center', 
         <div className="flex flex-col justify-center overflow-y-auto px-5 py-[var(--block-gap)] sm:px-10 lg:px-[clamp(2rem,4vw,4rem)]">
           <div className="mx-auto w-full max-w-[26rem]">
             <div className="auth-logo-row flex items-center justify-between">
-              <Logo />
-              <Link to="/" className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-ink-soft transition hover:text-brand-700 lg:hidden">
+              <Logo {...logoProps} />
+              <Link to={backTo} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-ink-soft transition hover:text-brand-700 lg:hidden">
                 <ArrowLeft className="h-4 w-4" />
-                Home
+                {mobileBackLabel}
               </Link>
             </div>
             <h1 className="auth-title mt-[var(--block-gap)] text-[length:var(--title-size)] font-extrabold leading-tight tracking-tight text-ink">{title}</h1>

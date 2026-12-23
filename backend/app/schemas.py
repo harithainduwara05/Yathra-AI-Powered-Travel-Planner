@@ -6,16 +6,21 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 from .catalog import DESTINATION_BY_SLUG, INTERESTS
 
 
+UserRole = Literal["traveller", "partner"]
+
+
 class UserCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     # bcrypt only uses the first 72 bytes of a password
     password: str = Field(min_length=8, max_length=72)
+    role: UserRole = "traveller"
 
 
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+    role: UserRole | None = None
 
 
 class UserOut(BaseModel):
@@ -24,6 +29,7 @@ class UserOut(BaseModel):
     id: int
     full_name: str
     email: EmailStr
+    role: UserRole = "traveller"
     created_at: datetime
 
 

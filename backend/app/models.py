@@ -15,6 +15,7 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default="traveller", server_default="traveller", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -81,7 +82,7 @@ class TripPlan(Base):
 # ---- Partner site. All new tables, so create_all adds them to an existing database. ----
 
 class PartnerBusiness(Base):
-    """A partner's business. Any user can own several, and stays a normal traveller too."""
+    """A partner's business. Owned by a partner account; one partner can own several."""
 
     __tablename__ = "partner_businesses"
 

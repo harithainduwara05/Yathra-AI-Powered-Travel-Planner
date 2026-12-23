@@ -37,7 +37,7 @@ function ScrollToTop() {
 // Every signed-in page: requires login, then loads preferences and destinations once
 function SignedIn() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute role="traveller">
       <ProfileProvider>
         <Outlet />
       </ProfileProvider>
@@ -69,8 +69,9 @@ export default function App() {
             </Route>
             <Route path="/partners" element={<Suspense fallback={<Spinner full />}><Outlet /></Suspense>}>
               <Route index element={<PartnerLanding />} />
+              <Route path="login" element={<Login portal="partner" />} />
               <Route path="join" element={<PartnerJoin />} />
-              <Route path="dashboard" element={<ProtectedRoute><PartnerLayout /></ProtectedRoute>}>
+              <Route path="dashboard" element={<ProtectedRoute role="partner"><PartnerLayout /></ProtectedRoute>}>
                 <Route index element={<PartnerOverview />} />
                 <Route path="services" element={<PartnerServices />} />
                 <Route path="bookings" element={<PartnerBookings />} />

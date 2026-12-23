@@ -42,20 +42,20 @@ From the proposal:
 
 ## 1. Project status
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-23_
 
 | Area | Status |
 |---|---|
 | Landing page (`/`) | ✅ Done: hero, destinations, AI planner preview, features, how it works, footer |
-| Login page (`/login`) | ✅ Done, connected to the backend |
-| Sign up page (`/signup`) | ✅ Done, connected to the backend |
+| Login page (`/login`, `/partners/login`) | ✅ Done, connected to the backend with separate traveller and partner portals |
+| Sign up page (`/signup`) | ✅ Done, connected to the backend (creates `traveller` accounts) |
 | Onboarding (`/onboarding`) | ✅ Done: 2 steps (interests and travel style, then home city, travellers and language) after sign up |
 | Dashboard overview (`/dashboard`) | ✅ Done: next trip with countdown, weather, stats, rain warnings, drafts, recommended places |
 | Trips (`/dashboard/trips…`) | ✅ Done: list (upcoming, drafts, past), 3-step plan form (create and edit), detail page, delete |
 | Profile (`/dashboard/profile`) | ✅ Done: change name and password, edit travel preferences |
 | Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
 | Explore and saved places, live alerts page | ⛔ Not started: shown as "Coming soon" in the sidebar |
-| Auth API (register, login, me) | ✅ Done: JWT plus bcrypt |
+| Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
 | Forgot password | ⛔ UI only: shows a "not available yet" notice |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
@@ -64,12 +64,12 @@ _Last updated: 2026-12-22_
 | Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
 | Maps API (Google Routes) | 🟡 Code done, untested with a real key; mock router used until `GOOGLE_MAPS_API_KEY` is set |
 | News API | ⛔ Not started |
-| Partner site (`/partners`, join steps, dashboard) | ✅ Done: linked from main desktop and mobile navigation, 6-step sign-up, bookings, services with prices, photos and blocked dates |
+| Partner site (`/partners`, `/partners/login`, join steps, dashboard) | ✅ Done: dedicated partner login, "For Travellers" switch, sliding active-section nav underline, mobile menu, 6-step sign-up, bookings, services, photos, blocked dates |
 | Partners in AI trip plans | ✅ Done: matched by place, dates, group size and budget; shown as lines in the day plan and used by YATHRA AI chat |
 | Partner booking requests from travellers | 🟡 API only (`/api/bookings`): the traveller pages have no booking button or "my bookings" yet |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
-| Tests | 🟡 Partner matching and bookings only (`backend/tests/`, 11 tests); the rest is manual |
-| Database migrations | ⛔ None: tables are created with `create_all` on startup |
+| Tests | 🟡 Partner matching, bookings, role separation & legacy migration (`backend/tests/`); the rest is manual |
+| Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
 **Suggested next steps (phase 2):** add real Gemini and Google Maps keys and test them, save
 generated plans to the database, make `budget_lkr` optional in the trip form (the planner now
@@ -542,6 +542,14 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-23: Role separation, partner login & navbar polish
+- Synced `partner` branch with `origin/main` (`40e66d2`, including email feedback and growth chart from `d3aaaa8`).
+- **Role separation (`traveller` vs `partner`):**
+  - Backend: added `users.role` (`models.py`), idempotent startup migration and backfill (`main.py`), role in schemas and JWT (`schemas.py`, `security.py`, `routers/auth.py`), `require_traveller` / `require_partner` guards across `partners`, `trips`, `chat`, `bookings`, and `profile` routers, and updated both seed scripts.
+  - Frontend: added `/partners/login` portal (`App.jsx`, `Login.jsx`, `AuthLayout.jsx`), role-checked `ProtectedRoute`, `isTraveller`/`isPartner` in `AuthContext`, isolated `Navbar`, `Landing`, `Signup`, `PartnerJoin`, and `PartnerLayout` ("Traveller site" link to `/`).
+- **Partner navbar & UI fixes:** added "For Travellers" button, animated sliding active-section light underline tracking clicks and scroll, mobile drawer menu, Log out button for signed-in partners, and SPA `<Link>` navigation for internal paths in `Footer.jsx`.
+- **Verified:** backend unit tests (`tests/test_partners.py`, `tests/test_auth_roles.py`), `npm run lint`, `npm run build`, and live PostgreSQL + API smoke checks (auto-migration, cross-role 403 enforcement).
 
 ### 2026-12-22: Partner navigation and responsive layout
 - Added For Partners to both main menus and adjusted contrast, glass panels, dashboard tabs,

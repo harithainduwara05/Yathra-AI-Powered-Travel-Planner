@@ -10,7 +10,7 @@ from ..availability import Availability, price, units_needed
 from ..database import get_db
 from ..models import PartnerBooking, PartnerBusiness, PartnerService, Trip, User
 from ..partner_schemas import BookingIn, TravellerBookingOut
-from ..security import get_current_user
+from ..security import require_traveller
 
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 
@@ -21,7 +21,7 @@ def _out(b: PartnerBooking, name: str) -> TravellerBookingOut:
 
 
 @router.get("", response_model=list[TravellerBookingOut])
-def my_bookings(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_bookings(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     rows = db.execute(select(PartnerBooking, PartnerBusiness.name)
                       .join(PartnerBusiness, PartnerBusiness.id == PartnerBooking.business_id)
                       .where(PartnerBooking.traveller_id == user.id).order_by(PartnerBooking.id.desc())).all()
@@ -29,7 +29,7 @@ def my_bookings(user: User = Depends(get_current_user), db: Session = Depends(ge
 
 
 @router.post("", response_model=TravellerBookingOut, status_code=status.HTTP_201_CREATED)
-def request_booking(data: BookingIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def request_booking(data: BookingIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     """Ask a partner for a booking. It is only a request until the partner accepts it."""
     service = db.get(PartnerService, data.service_id)
     business = service and db.get(PartnerBusiness, service.business_id)
@@ -67,7 +67,7 @@ def request_booking(data: BookingIn, user: User = Depends(get_current_user), db:
 
 
 @router.post("/{booking_id}/cancel", response_model=TravellerBookingOut)
-def cancel_booking(booking_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def cancel_booking(booking_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     booking = db.get(PartnerBooking, booking_id)
     if booking is None or booking.traveller_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")

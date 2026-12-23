@@ -1,4 +1,5 @@
 import { Mail, MapPin, Phone } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from './BrandIcons'
 
@@ -53,7 +54,11 @@ export default function Footer({
           <h3 className="text-sm font-bold uppercase tracking-wider text-white">Quick links</h3>
           <ul className="mt-5 space-y-3 text-sm">
             {links.map(([label, href]) => (
-              <li key={label}><a href={href} className="transition hover:text-brand-300">{label}</a></li>
+              <li key={label}>
+                {href.startsWith('/')
+                  ? <Link to={href} className="transition hover:text-brand-300">{label}</Link>
+                  : <a href={href} className="transition hover:text-brand-300">{label}</a>}
+              </li>
             ))}
           </ul>
         </nav>
@@ -62,7 +67,11 @@ export default function Footer({
           <h3 className="text-sm font-bold uppercase tracking-wider text-white">{secondTitle}</h3>
           <ul className="mt-5 space-y-3 text-sm">
             {secondLinks.map(([label, href]) => (
-              <li key={label}><a href={href} className="transition hover:text-brand-300">{label}</a></li>
+              <li key={label}>
+                {href.startsWith('/')
+                  ? <Link to={href} className="transition hover:text-brand-300">{label}</Link>
+                  : <a href={href} className="transition hover:text-brand-300">{label}</a>}
+              </li>
             ))}
           </ul>
         </div>
