@@ -1,6 +1,6 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useId, useState } from 'react'
 import { CircleCheck, Clock, Globe, Mail, MapPin, MessageCircle, Phone, Store, TriangleAlert } from 'lucide-react'
-import { categoryOf, PARTNER_LANGUAGES, placesInRange, WEEKDAYS } from '../../lib/partners'
+import { categoryOf, checkBusinessEmail, PARTNER_LANGUAGES, placesInRange, WEEKDAYS } from '../../lib/partners'
 import { ChipGroup, Textarea } from '../ui/Field'
 import Input from '../ui/Input'
 import { Spinner } from '../ui/States'
@@ -8,6 +8,31 @@ import { Spinner } from '../ui/States'
 const LocationPicker = lazy(() => import('./LocationPicker'))
 
 /* Shared by the join steps and the "My business" page. `set(key)` returns a setter for one field. */
+
+function BusinessEmailField({ value, onChange }) {
+  const [touched, setTouched] = useState(false)
+  const messageId = useId()
+  const problem = checkBusinessEmail(value)
+  const showError = touched && Boolean(problem)
+  const valid = touched && Boolean(value?.trim()) && !problem
+  return (
+    <div>
+      <Input
+        label="Business email (optional)" icon={Mail} type="email"
+        autoComplete="email" placeholder="hello@example.com"
+        value={value ?? ''} onChange={(e) => onChange(e.target.value)}
+        onBlur={() => {
+          setTouched(true)
+          if (value !== value?.trim()) onChange(value?.trim() ?? '')
+        }}
+        aria-invalid={showError || undefined} aria-describedby={messageId}
+      />
+      <p id={messageId} aria-live="polite" className={`mt-1.5 text-xs font-medium ${showError ? 'text-rose-600' : valid ? 'text-brand-700' : 'text-ink-muted'}`}>
+        {showError ? problem : valid ? '✓ Valid email format' : 'Optional contact address for your business.'}
+      </p>
+    </div>
+  )
+}
 
 export function DetailsFields({ form, set }) {
   const category = categoryOf(form.category)
@@ -18,7 +43,7 @@ export function DetailsFields({ form, set }) {
       <Textarea className="sm:col-span-2" label="Describe it to travellers" maxLength={3000} placeholder="What makes your place or service special? Travellers read this before they book." {...input('description')} />
       <Input label="Phone" icon={Phone} type="tel" autoComplete="tel" placeholder="+94 77 123 4567" {...input('phone')} />
       <Input label="WhatsApp (optional)" icon={MessageCircle} type="tel" placeholder="+94 77 123 4567" {...input('whatsapp')} />
-      <Input label="Business email (optional)" icon={Mail} type="email" placeholder="hello@example.com" {...input('email')} />
+      <BusinessEmailField value={form.email} onChange={set('email')} />
       <Input label="Website or page (optional)" icon={Globe} type="url" placeholder="https://" {...input('website')} />
       {category?.hours?.map((label, i) => (
         <Input key={label} label={label} icon={Clock} type="time" {...input(i ? 'close_time' : 'open_time')} />

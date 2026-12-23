@@ -128,10 +128,22 @@ export const servicePayload = (f) => ({
   extra_km_lkr: numberOrNull(f.extra_km_lkr),
 })
 
+/** Check the optional business contact address before advancing or saving. */
+export function checkBusinessEmail(value) {
+  const email = (value ?? '').trim()
+  if (!email) return ''
+  if (/\s/.test(email)) return 'Remove spaces inside the email address.'
+  if (!/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(email)) {
+    return 'Enter a valid email address, such as hello@example.com.'
+  }
+  return ''
+}
+
 export function checkDetails(f) {
   if (f.name.trim().length < 2) return 'Enter the name of your business.'
   if (!PHONE.test(f.phone.trim())) return 'Enter a phone number, for example +94 77 123 4567.'
   if (f.whatsapp && !PHONE.test(f.whatsapp.trim())) return 'Check the WhatsApp number.'
+  if (checkBusinessEmail(f.email)) return checkBusinessEmail(f.email)
   if (f.website && !/^https?:\/\//.test(f.website.trim())) return 'The website must start with http:// or https://'
   return ''
 }

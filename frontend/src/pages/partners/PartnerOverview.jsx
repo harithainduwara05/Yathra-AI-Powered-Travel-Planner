@@ -1,6 +1,7 @@
-import { ArrowRight, CalendarCheck, Circle, CircleCheck, Clock, Eye, PauseCircle, Route, Wallet } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Circle, CircleCheck, Clock, Eye, Mail, PauseCircle, Route, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import BookingCard from '../../components/partners/BookingCard'
+import BusinessGrowthChart from '../../components/partners/BusinessGrowthChart'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
@@ -100,6 +101,7 @@ export default function PartnerOverview() {
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
+          <BusinessGrowthChart bookings={bookings} />
           <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-extrabold text-ink">Waiting for you</h2>
@@ -128,6 +130,20 @@ export default function PartnerOverview() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
+          <GlassCard strong className="p-5">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><Mail className="h-4 w-4 text-brand-600" />Business email</h2>
+            {business.email ? (
+              <>
+                <p className="mt-3 break-all text-sm text-ink">{business.email}</p>
+                <p className="mt-1 text-xs text-ink-soft">Contact address saved. Email ownership is unconfirmed.</p>
+              </>
+            ) : (
+              <p className="mt-3 text-sm text-ink-soft">No business email added yet.</p>
+            )}
+            <Link to="/partners/dashboard/business" className="mt-3 inline-block text-sm font-bold text-brand-700 hover:underline">
+              {business.email ? 'Edit business email' : 'Add business email'}
+            </Link>
+          </GlassCard>
           <Readiness business={business} />
           <GlassCard strong className="p-5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><Eye className="h-4 w-4 text-brand-600" />What YATHRA AI reads</h2>
