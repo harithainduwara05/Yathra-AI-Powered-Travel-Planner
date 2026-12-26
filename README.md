@@ -543,13 +543,11 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
 
-### 2026-12-23: Role separation, partner login & navbar polish
-- Synced `partner` branch with `origin/main` (`40e66d2`, including email feedback and growth chart from `d3aaaa8`).
-- **Role separation (`traveller` vs `partner`):**
-  - Backend: added `users.role` (`models.py`), idempotent startup migration and backfill (`main.py`), role in schemas and JWT (`schemas.py`, `security.py`, `routers/auth.py`), `require_traveller` / `require_partner` guards across `partners`, `trips`, `chat`, `bookings`, and `profile` routers, and updated both seed scripts.
-  - Frontend: added `/partners/login` portal (`App.jsx`, `Login.jsx`, `AuthLayout.jsx`), role-checked `ProtectedRoute`, `isTraveller`/`isPartner` in `AuthContext`, isolated `Navbar`, `Landing`, `Signup`, `PartnerJoin`, and `PartnerLayout` ("Traveller site" link to `/`).
-- **Partner navbar & UI fixes:** added "For Travellers" button, animated sliding active-section light underline tracking clicks and scroll, mobile drawer menu, Log out button for signed-in partners, and SPA `<Link>` navigation for internal paths in `Footer.jsx`.
-- **Verified:** backend unit tests (`tests/test_partners.py`, `tests/test_auth_roles.py`), `npm run lint`, `npm run build`, and live PostgreSQL + API smoke checks (auto-migration, cross-role 403 enforcement).
+### 2026-12-23: Demo partner seeded on the local PostgreSQL database
+- Pulled the partner portal (PR #1), installed the new packages (`python-multipart`, `pillow`) and ran
+  `python seed_demo_partners.py` against the local PostgreSQL database. No code changed.
+- Result: 5 "(Demo)" businesses, 4 booking requests, `partner@example.com` and `traveller@example.com`
+  (password `Test@1234`). This is the first time bookings ran on PostgreSQL rather than SQLite.
 
 ### 2026-12-22: Partner navigation and responsive layout
 - Added For Partners to both main menus and adjusted contrast, glass panels, dashboard tabs,
