@@ -14,13 +14,13 @@ const NAV = [
   { to: '/dashboard/trips/new', label: 'Plan a trip', icon: Plus },
   { to: '/dashboard/trips', label: 'My trips', icon: Map, exclude: '/dashboard/trips/new' },
   { to: '/dashboard/bookings', label: 'Bookings', icon: CalendarCheck },
+  { to: '/dashboard/alerts', label: 'Live alerts', icon: Bell },
   { to: '/dashboard/profile', label: 'Profile', icon: UserRound },
 ]
 
 // Planned for later phases: shown so users can see what is coming, but not clickable
 const SOON = [
   { label: 'Explore & saved', icon: Compass },
-  { label: 'Live alerts', icon: Bell },
 ]
 
 function Avatar({ name, className = '' }) {

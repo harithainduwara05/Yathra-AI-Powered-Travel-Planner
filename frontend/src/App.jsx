@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext'
 import { LoginIntroProvider } from './context/LoginIntroContext'
 import { ProfileProvider } from './context/ProfileContext'
 import Bookings from './pages/dashboard/Bookings'
+import Alerts from './pages/dashboard/Alerts'
 import Overview from './pages/dashboard/Overview'
 import Profile from './pages/dashboard/Profile'
 import TripDetail from './pages/dashboard/TripDetail'
@@ -66,6 +67,7 @@ export default function App() {
                 <Route path="trips/:id" element={<TripDetail />} />
                 <Route path="trips/:id/edit" element={<TripForm />} />
                 <Route path="bookings" element={<Bookings />} />
+                <Route path="alerts" element={<Alerts />} />
                 <Route path="profile" element={<Profile />} />
               </Route>
             </Route>

@@ -6,12 +6,14 @@ import { Link } from 'react-router-dom'
 import PlaceImage from '../../components/dashboard/PlaceImage'
 import { PhaseBadge } from '../../components/dashboard/TripCard'
 import WeatherCard, { useWeather } from '../../components/dashboard/WeatherCard'
+import { AlertItem } from '../../components/news/TravelAlerts'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { api } from '../../lib/api'
+import { useTravelAlerts } from '../../lib/news'
 import {
   daysBetween, formatDate, formatLKR, formatRange, INTERESTS, labelOf, todayISO, tripLength, tripPhase, weatherWarnings,
 } from '../../lib/travel'
@@ -125,8 +127,36 @@ function AlertsCard({ trip, weather, today }) {
     <GlassCard strong className="p-5">
       <p className="text-sm font-bold text-ink">Trip alerts</p>
       <div className="mt-3">{content}</div>
-      <p className="mt-4 text-[11px] text-ink-muted">Checks the first stop of your next trip. Safety news alerts are coming in a later phase.</p>
+      <NewsAlerts trip={trip} />
+      <p className="mt-4 text-[11px] text-ink-muted">
+        Weather checks the first stop of your next trip. News alerts cover all its places, from Sri Lankan news of the last 3 days.
+      </p>
     </GlassCard>
+  )
+}
+
+/** The most serious news alerts for the next trip's places, or for all of Sri Lanka without a trip. */
+function NewsAlerts({ trip }) {
+  const { data, error } = useTravelAlerts(trip ? [trip.start_city, ...trip.destinations] : [])
+  if (error) return null
+  if (!data) return <p className="mt-3 text-sm text-ink-muted">Reading today’s news…</p>
+  const top = data.alerts.slice(0, 3)
+  return (
+    <div className="mt-4 border-t border-ink/5 pt-4">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">In the news</p>
+      {top.length ? (
+        <ul className="flex flex-col gap-2">{top.map((a) => <AlertItem key={a.id} alert={a} compact />)}</ul>
+      ) : (
+        <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
+          <ShieldCheck className="h-4 w-4" />No travel alerts {trip ? 'for your places' : 'in Sri Lanka'} right now.
+        </p>
+      )}
+      {trip && data.alerts.length + data.other_alerts.length > top.length && (
+        <Link to={`/dashboard/trips/${trip.id}`} className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">
+          All alerts on the trip page<ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      )}
+    </div>
   )
 }
 

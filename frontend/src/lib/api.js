@@ -102,4 +102,6 @@ export const api = {
 
   destinations: () => request('/api/destinations'),
   weather: (slug) => request(`/api/weather/${slug}`),
+  /** slugs: comma-separated destination slugs; empty = all of Sri Lanka */
+  travelAlerts: (slugs = '') => request(`/api/news/alerts?destinations=${encodeURIComponent(slugs)}`, { auth: true }),
 }
