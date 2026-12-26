@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
-  ArrowRight, BadgeCheck, CalendarCheck, Camera, ChevronDown, LayoutGrid, ListChecks, MapPin, MessageCircle, Route, Store, UserPlus, Van, Wallet,
+  ArrowRight, BadgeCheck, CalendarCheck, Camera, ChevronDown, Compass, LayoutGrid, ListChecks, LogOut, MapPin, Menu, MessageCircle, Route, Store, UserPlus, Van, Wallet, X,
 } from 'lucide-react'
 import Footer from '../../components/Footer'
 import Logo from '../../components/Logo'
@@ -9,10 +11,16 @@ import GlassCard from '../../components/ui/GlassCard'
 import { useAuth } from '../../context/AuthContext'
 import { CATEGORIES } from '../../lib/partners'
 
-const links = [['Who can join', '#categories'], ['How to join', '#join'], ['How AI finds you', '#ai'], ['Questions', '#faq']]
+const NAV_LINKS = [
+  { label: 'Who can join', id: 'categories' },
+  { label: 'How to join', id: 'join' },
+  { label: 'How AI finds you', id: 'ai' },
+  { label: 'Questions', id: 'faq' },
+]
+const footerLinks = NAV_LINKS.map((l) => [l.label, `#${l.id}`])
 
 const steps = [
-  { icon: UserPlus, title: 'Create your account', text: 'Or use the YATHRA account you already travel with.' },
+  { icon: UserPlus, title: 'Create your partner account', text: 'Sign up with your business email in under a minute.' },
   { icon: LayoutGrid, title: 'Choose your service', text: 'A room, a meal, a vehicle, a tour. Pick what you offer.' },
   { icon: MapPin, title: 'Pin your location', text: 'Drop a pin on the map, and add the other places you serve.' },
   { icon: Camera, title: 'Add price and photos', text: 'Set your own price, upload photos and publish.' },
@@ -41,24 +49,157 @@ const faqs = [
 ]
 
 function PartnerNavbar() {
-  const { user } = useAuth()
+  const { isPartner, logout } = useAuth()
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(null)
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, visible: false })
+  const lockUntil = useRef(0)
+  const linkRefs = useRef({})
+
+  const updateActiveFromScroll = useCallback(() => {
+    if (Date.now() < lockUntil.current) return
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48) {
+      setActive(NAV_LINKS[NAV_LINKS.length - 1].id)
+      return
+    }
+    let current = null
+    for (const l of NAV_LINKS) {
+      const el = document.getElementById(l.id)
+      if (el && el.getBoundingClientRect().top <= 160) current = l.id
+    }
+    setActive(current)
+  }, [])
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(updateActiveFromScroll)
+    window.addEventListener('scroll', updateActiveFromScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', updateActiveFromScroll)
+    }
+  }, [updateActiveFromScroll])
+
+  const measureIndicator = useCallback(() => {
+    const el = active ? linkRefs.current[active] : null
+    if (!el) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev))
+      return
+    }
+    const pad = Math.min(12, Math.floor(el.offsetWidth / 4))
+    setIndicator({ left: el.offsetLeft + pad, width: Math.max(0, el.offsetWidth - pad * 2), visible: true })
+  }, [active])
+
+  useLayoutEffect(() => {
+    measureIndicator()
+    window.addEventListener('resize', measureIndicator)
+    return () => window.removeEventListener('resize', measureIndicator)
+  }, [measureIndicator])
+
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : ''
+    return () => { document.body.style.overflow = '' }
+  }, [open])
+
+  const handleLinkClick = (id) => {
+    lockUntil.current = Date.now() + 650
+    setActive(id)
+    setOpen(false)
+  }
+
+  const authButtons = isPartner ? (
+    <>
+      <Button to="/partners/dashboard" variant="outline" size="sm">Dashboard</Button>
+      <Button onClick={logout} variant="primary" size="sm"><LogOut className="h-4 w-4" />Log out</Button>
+    </>
+  ) : (
+    <>
+      <Button to="/partners/login" variant="outline" size="sm" className="px-5">Login</Button>
+      <Button to="/partners/join" size="sm" className="px-5">Join free</Button>
+    </>
+  )
+
   return (
     <header className="fixed inset-x-0 top-0 z-50 pt-3 sm:pt-4">
       <div className="container-page">
-        <nav aria-label="Main" className="glass-strong flex items-center justify-between gap-2 rounded-[1.6rem] px-3 py-2.5 sm:px-6">
+        <nav aria-label="Main" className="glass-strong flex items-center justify-between gap-2 rounded-[1.6rem] px-4 py-2.5 sm:px-6">
           <Logo to="/partners" tagline="Partners" />
-          <ul className="hidden items-center gap-1 lg:flex">
-            {links.map(([label, href]) => <li key={href}><a href={href} className="rounded-full px-2 py-2 text-sm xl:px-4 xl:text-[15px] font-medium text-ink-soft transition hover:text-ink">{label}</a></li>)}
+
+          <ul className="relative hidden items-center gap-1 lg:flex">
+            {NAV_LINKS.map((l) => (
+              <li key={l.id}>
+                <a
+                  ref={(node) => { linkRefs.current[l.id] = node }}
+                  href={`#${l.id}`}
+                  onClick={() => handleLinkClick(l.id)}
+                  aria-current={active === l.id ? 'true' : undefined}
+                  className={`relative block rounded-full px-2 py-2 text-sm xl:px-4 xl:text-[15px] transition ${
+                    active === l.id ? 'font-semibold text-brand-700' : 'font-medium text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  {l.label}
+                </a>
+              </li>
+            ))}
+            <li>
+              <Link to="/" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-50 px-3 py-2 text-sm font-bold text-brand-800 transition hover:bg-brand-100">
+                <Compass className="h-4 w-4" />For Travellers
+              </Link>
+            </li>
+            <span
+              aria-hidden
+              style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
+              className={`pointer-events-none absolute -bottom-0.5 left-0 h-[2.5px] rounded-full bg-gradient-to-r from-brand-400 via-brand-500 to-teal-400 shadow-[0_0_8px_rgb(16_185_129_/_0.55)] transition-all duration-300 ease-out ${
+                indicator.visible ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
           </ul>
-          <div className="flex items-center gap-2.5">
-            {user ? <Button to="/partners/dashboard" size="sm">Dashboard</Button> : (
-              <>
-                <Button to="/login" state={{ from: { pathname: '/partners/dashboard' } }} variant="outline" size="sm">Login</Button>
-                <Button to="/partners/join" size="sm" className="!hidden sm:!inline-flex">Join free</Button>
-              </>
-            )}
-          </div>
+
+          <div className="hidden items-center gap-2.5 lg:flex">{authButtons}</div>
+
+          <button
+            className="grid h-11 w-11 place-items-center rounded-full text-ink transition hover:bg-white/60 lg:hidden"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="partner-mobile-menu"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+          >
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
         </nav>
+
+        {/* Mobile menu */}
+        <div
+          id="partner-mobile-menu"
+          inert={!open}
+          className={`mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto origin-top transition-all duration-300 lg:hidden ${
+            open ? 'scale-y-100 opacity-100' : 'pointer-events-none scale-y-95 opacity-0'
+          }`}
+        >
+          <div className="glass-strong rounded-[1.6rem] p-3">
+            <ul>
+              {NAV_LINKS.map((l) => (
+                <li key={l.id}>
+                  <a
+                    href={`#${l.id}`}
+                    onClick={() => handleLinkClick(l.id)}
+                    aria-current={active === l.id ? 'true' : undefined}
+                    className={`block rounded-2xl px-4 py-3 text-base font-semibold transition ${
+                      active === l.id ? 'bg-brand-50 text-brand-700' : 'text-ink hover:bg-white/70'
+                    }`}
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <Link to="/" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 font-bold text-brand-800">
+                  <Compass className="h-5 w-5" />For Travellers
+                </Link>
+              </li>
+            </ul>
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-ink/5 pt-3 [&>*]:h-12">{authButtons}</div>
+          </div>
+        </div>
       </div>
     </header>
   )
@@ -230,7 +371,7 @@ export default function PartnerLanding() {
       <Footer
         logo={{ to: '/partners', tagline: 'Partners' }}
         about="YATHRA Partners connects hotels, restaurants, drivers and guides across Sri Lanka with travellers who are planning a trip."
-        links={links}
+        links={footerLinks}
         secondTitle="Partners"
         secondLinks={[['Join as a partner', '/partners/join'], ['Partner dashboard', '/partners/dashboard'], ['Plan a trip instead', '/']]}
       />

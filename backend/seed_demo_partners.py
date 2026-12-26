@@ -61,11 +61,14 @@ BOOKINGS = [
 ]
 
 
-def _user(db, name, email):
+def _user(db, name, email, role="traveller"):
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(full_name=name, email=email, hashed_password=hash_password(DUMMY_PASSWORD))
+        user = User(full_name=name, email=email, hashed_password=hash_password(DUMMY_PASSWORD), role=role)
         db.add(user)
+        db.flush()
+    elif user.role != role:
+        user.role = role
         db.flush()
     return user
 
@@ -86,8 +89,8 @@ def main() -> None:
     with SessionLocal() as db:
         if "--remove" in sys.argv:
             return remove(db)
-        partner = _user(db, *PARTNER)
-        traveller = _user(db, *TRAVELLER)
+        partner = _user(db, *PARTNER, role="partner")
+        traveller = _user(db, *TRAVELLER, role="traveller")
         if db.scalar(select(PartnerBusiness.id).where(PartnerBusiness.user_id == partner.id)):
             print("skip: demo partners already exist")
             return

@@ -28,11 +28,12 @@ def verify_password(password: str, hashed: str) -> bool:
 
 # ---- JWT ----
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, role: str = "traveller") -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
+        "role": role,
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
@@ -62,3 +63,19 @@ def get_current_user(
     if user is None:
         raise unauthorized
     return user
+
+
+def require_role(role: str):
+    def _dep(user: User = Depends(get_current_user)) -> User:
+        if user.role != role:
+            label = "partner" if role == "partner" else "traveller"
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"This area is for {label} accounts only.",
+            )
+        return user
+    return _dep
+
+
+require_traveller = require_role("traveller")
+require_partner = require_role("partner")

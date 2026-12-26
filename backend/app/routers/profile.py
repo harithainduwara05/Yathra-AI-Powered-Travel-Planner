@@ -4,13 +4,13 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import User, UserPreferences
 from ..schemas import PasswordChange, PreferencesIn, PreferencesOut, ProfileOut, ProfileUpdate, UserOut
-from ..security import get_current_user, hash_password, verify_password
+from ..security import get_current_user, hash_password, require_traveller, verify_password
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
 
 @router.get("", response_model=ProfileOut)
-def get_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_profile(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     prefs = db.get(UserPreferences, user.id)
     return ProfileOut(user=UserOut.model_validate(user), preferences=prefs and PreferencesOut.model_validate(prefs))
 
@@ -24,7 +24,7 @@ def update_profile(data: ProfileUpdate, user: User = Depends(get_current_user), 
 
 
 @router.put("/preferences", response_model=PreferencesOut)
-def save_preferences(data: PreferencesIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def save_preferences(data: PreferencesIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     """Create or replace the user's preferences (used by onboarding and the profile page)."""
     prefs = db.get(UserPreferences, user.id)
     if prefs is None:

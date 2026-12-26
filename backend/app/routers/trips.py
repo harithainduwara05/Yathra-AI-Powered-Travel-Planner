@@ -8,7 +8,7 @@ from ..database import get_db
 from ..models import PartnerRecommendation, Trip, TripPlan, User, UserPreferences
 from ..planner.service import plan_trip
 from ..schemas import PlanOptions, TripIn, TripOut
-from ..security import get_current_user
+from ..security import require_traveller
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/trips", tags=["trips"])
@@ -26,12 +26,12 @@ def _own_trip(trip_id: int, user: User, db: Session) -> Trip:
 
 
 @router.get("", response_model=list[TripOut])
-def list_trips(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_trips(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     return db.scalars(select(Trip).where(Trip.user_id == user.id).order_by(Trip.start_date, Trip.id)).all()
 
 
 @router.post("", response_model=TripOut, status_code=status.HTTP_201_CREATED)
-def create_trip(data: TripIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_trip(data: TripIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     trip = Trip(user_id=user.id, **data.model_dump())
     trip.title = trip.title.strip()
     db.add(trip)
@@ -41,12 +41,12 @@ def create_trip(data: TripIn, user: User = Depends(get_current_user), db: Sessio
 
 
 @router.get("/{trip_id}", response_model=TripOut)
-def get_trip(trip_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_trip(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     return _own_trip(trip_id, user, db)
 
 
 @router.put("/{trip_id}", response_model=TripOut)
-def update_trip(trip_id: int, data: TripIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def update_trip(trip_id: int, data: TripIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     trip = _own_trip(trip_id, user, db)
     new = data.model_dump()
     # A saved plan no longer fits once the route, dates, group, budget or interests change
@@ -64,13 +64,13 @@ def update_trip(trip_id: int, data: TripIn, user: User = Depends(get_current_use
 
 
 @router.delete("/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_trip(trip_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_trip(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     db.delete(_own_trip(trip_id, user, db))
     db.commit()
 
 
 @router.post("/{trip_id}/plan")
-def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(get_current_user),
+def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(require_traveller),
          db: Session = Depends(get_db)):
     """Route options, weather, predicted cost and a day-by-day plan for a saved trip.
 
@@ -102,7 +102,7 @@ def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(
 
 
 @router.get("/{trip_id}/plan")
-def saved_plan(trip_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def saved_plan(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     """The last plan made for this trip; 404 if none yet (or the trip changed since)."""
     trip = _own_trip(trip_id, user, db)
     saved = db.get(TripPlan, trip.id)

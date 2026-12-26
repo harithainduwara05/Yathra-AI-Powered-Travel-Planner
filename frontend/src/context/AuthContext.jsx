@@ -17,15 +17,15 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
-  const login = useCallback(async (email, password, remember = true) => {
-    const { access_token, user } = await api.login({ email, password })
+  const login = useCallback(async (email, password, remember = true, role = 'traveller') => {
+    const { access_token, user } = await api.login({ email, password, role })
     tokenStore.set(access_token, remember)
     setUser(user)
     return user
   }, [])
 
-  const register = useCallback(async (full_name, email, password) => {
-    const { access_token, user } = await api.register({ full_name, email, password })
+  const register = useCallback(async (full_name, email, password, role = 'traveller') => {
+    const { access_token, user } = await api.register({ full_name, email, password, role })
     tokenStore.set(access_token)
     setUser(user)
     return user
@@ -36,8 +36,11 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  const isTraveller = user?.role === 'traveller'
+  const isPartner = user?.role === 'partner'
+
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, isTraveller, isPartner, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   )

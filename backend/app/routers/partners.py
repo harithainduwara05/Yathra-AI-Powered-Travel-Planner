@@ -20,7 +20,7 @@ from ..partner_schemas import (
     ServiceIn, ServiceOut,
 )
 from ..planner.partners import MATCH_RADIUS_KM, nearest_destination
-from ..security import get_current_user
+from ..security import require_partner
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/partners", tags=["partners"])
@@ -83,7 +83,7 @@ def _delete_unused(images: list[str], user: User, db: Session) -> None:
 
 
 @router.post("/images", status_code=status.HTTP_201_CREATED)
-def upload_image(file: UploadFile, user: User = Depends(get_current_user)):
+def upload_image(file: UploadFile, user: User = Depends(require_partner)):
     """Save one photo and return its URL. It is decoded and saved again as JPEG, which proves it is
     an image and drops hidden data such as the GPS position phones add."""
     raw = file.file.read(MAX_UPLOAD_BYTES + 1)
@@ -135,13 +135,13 @@ def _business_out(businesses: list[PartnerBusiness], db: Session) -> list[Busine
 
 
 @router.get("/businesses", response_model=list[BusinessOut])
-def my_businesses(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_businesses(user: User = Depends(require_partner), db: Session = Depends(get_db)):
     rows = db.scalars(select(PartnerBusiness).where(PartnerBusiness.user_id == user.id).order_by(PartnerBusiness.id)).all()
     return _business_out(list(rows), db)
 
 
 @router.post("/businesses", response_model=BusinessOut, status_code=status.HTTP_201_CREATED)
-def create_business(data: BusinessCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_business(data: BusinessCreate, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     """Join as a partner: the business and its first service are saved together."""
     _check_service(data.service, data.category)
     _check_images(data.images + data.service.images, user)
@@ -156,7 +156,7 @@ def create_business(data: BusinessCreate, user: User = Depends(get_current_user)
 
 
 @router.put("/businesses/{business_id}", response_model=BusinessOut)
-def update_business(business_id: int, data: BusinessIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def update_business(business_id: int, data: BusinessIn, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     b = _own_business(business_id, user, db)
     if data.category != b.category:
         # Its services are priced for the old category
@@ -174,7 +174,7 @@ def update_business(business_id: int, data: BusinessIn, user: User = Depends(get
 # ---------- Services ----------
 
 @router.post("/businesses/{business_id}/services", response_model=ServiceOut, status_code=status.HTTP_201_CREATED)
-def create_service(business_id: int, data: ServiceIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_service(business_id: int, data: ServiceIn, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     b = _own_business(business_id, user, db)
     _check_service(data, b.category)
     _check_images(data.images, user)
@@ -186,7 +186,7 @@ def create_service(business_id: int, data: ServiceIn, user: User = Depends(get_c
 
 
 @router.put("/services/{service_id}", response_model=ServiceOut)
-def update_service(service_id: int, data: ServiceIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def update_service(service_id: int, data: ServiceIn, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     s, b = _own_service(service_id, user, db)
     _check_service(data, b.category)
     _check_images(data.images, user)
@@ -200,7 +200,7 @@ def update_service(service_id: int, data: ServiceIn, user: User = Depends(get_cu
 
 
 @router.delete("/services/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_service(service_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_service(service_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     s, _ = _own_service(service_id, user, db)
     open_bookings = db.scalar(select(func.count()).select_from(PartnerBooking).where(
         PartnerBooking.service_id == s.id, PartnerBooking.status.in_(("pending", "accepted")),
@@ -214,7 +214,7 @@ def delete_service(service_id: int, user: User = Depends(get_current_user), db: 
 
 
 @router.post("/services/{service_id}/blocks", response_model=BlockOut, status_code=status.HTTP_201_CREATED)
-def block_dates(service_id: int, data: BlockIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def block_dates(service_id: int, data: BlockIn, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     s, _ = _own_service(service_id, user, db)
     block = PartnerBlock(service_id=s.id, **data.model_dump())
     db.add(block)
@@ -224,7 +224,7 @@ def block_dates(service_id: int, data: BlockIn, user: User = Depends(get_current
 
 
 @router.delete("/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
-def unblock_dates(block_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def unblock_dates(block_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     block = db.get(PartnerBlock, block_id)
     if block is None:
         raise _not_found("Blocked dates")
@@ -241,7 +241,7 @@ def _booking_out(b: PartnerBooking, name: str) -> PartnerBookingOut:
 
 
 @router.get("/businesses/{business_id}/bookings", response_model=list[PartnerBookingOut])
-def business_bookings(business_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def business_bookings(business_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     b = _own_business(business_id, user, db)
     rows = db.execute(select(PartnerBooking, User.full_name).join(User, User.id == PartnerBooking.traveller_id)
                       .where(PartnerBooking.business_id == b.id).order_by(PartnerBooking.id.desc())).all()
@@ -249,7 +249,7 @@ def business_bookings(business_id: int, user: User = Depends(get_current_user), 
 
 
 @router.post("/bookings/{booking_id}/reply", response_model=PartnerBookingOut)
-def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     booking = db.get(PartnerBooking, booking_id)
     if booking is None:
         raise _not_found("Booking")

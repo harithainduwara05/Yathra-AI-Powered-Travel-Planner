@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-export default function ProtectedRoute({ children }) {
+export default function ProtectedRoute({ children, role }) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
@@ -12,6 +12,10 @@ export default function ProtectedRoute({ children }) {
       </div>
     )
   }
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />
+  const loginPath = role === 'partner' ? '/partners/login' : '/login'
+  if (!user) return <Navigate to={loginPath} replace state={{ from: location }} />
+  if (role && user.role !== role) {
+    return <Navigate to={loginPath} replace state={{ from: location, roleMismatch: true }} />
+  }
   return children
 }

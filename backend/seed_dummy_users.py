@@ -30,7 +30,7 @@ def main() -> None:
             if db.scalar(select(User).where(User.email == email)):
                 print(f"skip     {email} (already exists)")
                 continue
-            db.add(User(full_name=full_name, email=email, hashed_password=hash_password(DUMMY_PASSWORD)))
+            db.add(User(full_name=full_name, email=email, hashed_password=hash_password(DUMMY_PASSWORD), role="traveller"))
             print(f"created  {email}")
         db.commit()
     print(f"\nPassword for all dummy accounts: {DUMMY_PASSWORD}")

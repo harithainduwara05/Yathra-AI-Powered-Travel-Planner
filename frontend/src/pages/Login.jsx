@@ -7,16 +7,23 @@ import Input, { Checkbox } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
 import { useLoginIntro } from '../context/loginIntro'
 
-export default function Login() {
+export default function Login({ portal = 'traveller' }) {
   const { login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const isPartnerPortal = portal === 'partner'
   const [form, setForm] = useState({ email: '', password: '', remember: true })
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [exiting, setExiting] = useState(false)
   const playIntro = useLoginIntro()
+
+  const mismatchNotice = location.state?.roleMismatch
+    ? isPartnerPortal
+      ? 'Sign in with a partner account to access the Partner Dashboard.'
+      : 'Sign in with a traveller account to access your Traveller Dashboard.'
+    : ''
 
   const onChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -29,32 +36,54 @@ export default function Login() {
     setInfo('')
     setBusy(true)
     try {
-      await login(form.email, form.password, form.remember)
+      await login(form.email, form.password, form.remember, portal)
     } catch (err) {
       setError(err.message)
       setBusy(false)
       return
     }
-    // Logged in: the logo drops, the form breaks apart, then the overview loads (LoginIntroContext)
+    // Logged in: the logo drops, the form breaks apart, then the dashboard loads (LoginIntroContext)
     const logo = document.querySelector('.auth-card [data-logo-mark]')?.getBoundingClientRect()
     setExiting(true)
     await playIntro(logo)
-    navigate(location.state?.from?.pathname ?? '/dashboard', { replace: true })
+    const from = location.state?.from?.pathname
+    const target = isPartnerPortal
+      ? (from?.startsWith('/partners') ? from : '/partners/dashboard')
+      : (from && !from.startsWith('/partners') ? from : '/dashboard')
+    navigate(target, { replace: true })
   }
 
+  const layoutProps = isPartnerPortal
+    ? {
+        className: 'partner-ui',
+        image: '/images/partner-hero.jpg',
+        imageAlt: 'Hotel pool beside the beach in Sri Lanka',
+        imagePosition: 'center',
+        caption: 'Grow with YATHRA…',
+        place: 'YATHRA Partners · Sri Lanka',
+        title: 'Partner Sign In',
+        subtitle: 'Manage your listings, prices and booking requests.',
+        backTo: '/partners',
+        backLabel: 'Back to Partners',
+        mobileBackLabel: 'Partners',
+        logoProps: { to: '/partners', tagline: 'Partners' },
+        footer: <>New to YATHRA Partners? <Link to="/partners/join" className="font-bold text-brand-700 hover:underline">Join free</Link></>,
+      }
+    : {
+        image: '/images/login-ella-train.jpg',
+        imageAlt: 'Blue train crossing the Nine Arch Bridge in Demodara, Ella',
+        imagePosition: '45% center',
+        caption: 'Adventure awaits…',
+        place: 'Nine Arch Bridge · Ella',
+        title: 'Welcome Back!',
+        subtitle: 'Your next adventure is just one step away.',
+        footer: <>Don’t have an account? <Link to="/signup" className="font-bold text-brand-700 hover:underline">Sign up</Link></>,
+      }
+
   return (
-    <AuthLayout
-      image="/images/login-ella-train.jpg"
-      imageAlt="Blue train crossing the Nine Arch Bridge in Demodara, Ella"
-      imagePosition="45% center"
-      caption="Adventure awaits…"
-      place="Nine Arch Bridge · Ella"
-      title="Welcome Back!"
-      subtitle="Your next adventure is just one step away."
-      exiting={exiting}
-      footer={<>Don’t have an account? <Link to="/signup" className="font-bold text-brand-700 hover:underline">Sign up</Link></>}
-    >
+    <AuthLayout {...layoutProps} exiting={exiting}>
       <form onSubmit={onSubmit} className="flex flex-col gap-[var(--gap)]">
+        {!error && mismatchNotice && <Alert tone="info">{mismatchNotice}</Alert>}
         <Alert>{error}</Alert>
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="current-password" placeholder="Enter your password" required value={form.password} onChange={onChange} />

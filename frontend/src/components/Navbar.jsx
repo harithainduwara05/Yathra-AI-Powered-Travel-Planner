@@ -34,7 +34,7 @@ function useActiveSection(ids) {
 const ids = links.map((l) => l.id)
 
 export default function Navbar() {
-  const { user, logout } = useAuth()
+  const { isTraveller, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const active = useActiveSection(ids)
@@ -52,7 +52,7 @@ export default function Navbar() {
     return () => { document.body.style.overflow = '' }
   }, [open])
 
-  const authButtons = user ? (
+  const authButtons = isTraveller ? (
     <>
       <Button to="/dashboard" variant="outline" size="sm">Dashboard</Button>
       <Button onClick={logout} variant="primary" size="sm"><LogOut className="h-4 w-4" />Log out</Button>

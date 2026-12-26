@@ -3,16 +3,28 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, text
 
 from .config import get_settings
 from .database import Base, engine
 from .routers import auth, bookings, chat, partners, places, profile, trips
 
 
+def _ensure_user_role_column() -> None:
+    """Add users.role to existing databases and promote existing partner owners."""
+    cols = {c["name"] for c in inspect(engine).get_columns("users")}
+    if "role" in cols:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'traveller'"))
+        conn.execute(text("UPDATE users SET role = 'partner' WHERE id IN (SELECT DISTINCT user_id FROM partner_businesses)"))
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Creates tables on startup. Switch to Alembic migrations once the schema grows.
     Base.metadata.create_all(bind=engine)
+    _ensure_user_role_column()
     yield
 
 

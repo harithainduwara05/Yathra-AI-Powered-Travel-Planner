@@ -35,7 +35,7 @@ export default function Signup() {
     if (!validate()) return
     setBusy(true)
     try {
-      await register(form.full_name, form.email, form.password)
+      await register(form.full_name, form.email, form.password, 'traveller')
       navigate('/onboarding', { replace: true })
     } catch (err) {
       setError(err.message)

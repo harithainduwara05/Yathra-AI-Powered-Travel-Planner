@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarCheck, Check, ChevronDown, LayoutDashboard, LogOut, Map, Plus, Store } from 'lucide-react'
+import { CalendarCheck, Check, ChevronDown, Compass, LayoutDashboard, LogOut, Plus, Store } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { PartnerProvider, usePartner } from '../../context/PartnerContext'
@@ -55,7 +55,7 @@ function BusinessMenu() {
           ))}
           <Link to="/partners/join" className={`${item} text-brand-700 hover:bg-brand-50`}><Plus className="h-[18px] w-[18px]" />Add another business</Link>
           <div className="mt-1 border-t border-ink/10 pt-1">
-            <Link to="/dashboard" className={`${item} text-ink-soft hover:bg-brand-50 hover:text-ink`}><Map className="h-[18px] w-[18px]" />Switch to travelling</Link>
+            <Link to="/" className={`${item} text-ink-soft hover:bg-brand-50 hover:text-ink`}><Compass className="h-[18px] w-[18px]" />Traveller site</Link>
             <button type="button" onClick={logout} className={`${item} text-rose-600 hover:bg-rose-50`}><LogOut className="h-[18px] w-[18px]" />Log out</button>
           </div>
         </div>

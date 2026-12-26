@@ -18,7 +18,7 @@ import {
 import { formatLKR } from '../../lib/travel'
 
 const STEPS = ['Service', 'Details', 'Location', 'Price', 'Photos', 'Review']
-const LOGIN = { pathname: '/login', state: { from: { pathname: '/partners/join' } } }
+const LOGIN = { pathname: '/partners/login', state: { from: { pathname: '/partners/join' } } }
 
 // The answers survive a refresh in this tab. Keyed by user, so another account never sees them.
 const draftKey = (user) => `partner_draft_${user.id}`
@@ -40,9 +40,9 @@ function Frame({ children, wide = false }) {
   )
 }
 
-/** First step for people without an account. Travellers log in with the account they have. */
+/** First step for people without a partner account. */
 function Account() {
-  const { register } = useAuth()
+  const { user, isTraveller, register } = useAuth()
   const [form, setForm] = useState({ full_name: '', email: '', password: '', terms: false })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -57,7 +57,7 @@ function Account() {
     if (!form.terms) return setError('Please accept the terms to continue.')
     setBusy(true)
     try {
-      await register(form.full_name, form.email, form.password) // signed in now: the steps take over
+      await register(form.full_name, form.email, form.password, 'partner') // signed in now: the steps take over
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -67,7 +67,12 @@ function Account() {
     <Frame>
       <Logo to="/partners" tagline="Partners" />
       <h1 className="mt-8 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Join YATHRA Partners</h1>
-      <p className="mt-2 text-ink-soft">First, your account. Next you tell us about your business.</p>
+      <p className="mt-2 text-ink-soft">First, your partner account. Next you tell us about your business.</p>
+      {user && isTraveller && (
+        <div className="mt-5">
+          <Alert tone="info">Partner accounts are separate from traveller accounts. Create a partner account below, or log in to an existing partner account.</Alert>
+        </div>
+      )}
       <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
         <Input label="Your name" icon={User} name="full_name" autoComplete="name" required maxLength={120} value={form.full_name} onChange={onChange} />
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
@@ -77,7 +82,7 @@ function Account() {
         <Button type="submit" disabled={busy}>{busy ? 'Creating account…' : <>Continue<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}</Button>
       </form>
       <p className="mt-5 text-center text-sm text-ink-soft">
-        Already use YATHRA? <Link to={LOGIN.pathname} state={LOGIN.state} className="font-bold text-brand-700 hover:underline">Log in with the same account</Link>
+        Already have a partner account? <Link to={LOGIN.pathname} state={LOGIN.state} className="font-bold text-brand-700 hover:underline">Log in</Link>
       </p>
     </Frame>
   )
@@ -243,7 +248,7 @@ function Steps() {
 }
 
 export default function PartnerJoin() {
-  const { user, loading } = useAuth()
+  const { user, isPartner, loading } = useAuth()
   if (loading) return <Spinner full />
-  return user ? <Steps key={user.id} /> : <Account />
+  return isPartner ? <Steps key={user.id} /> : <Account />
 }

@@ -154,12 +154,12 @@ function Destinations() {
 /* ---------------------------------------------------------------- AI planner preview */
 function PlannerPreview() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { isTraveller } = useAuth()
   const [travellers, setTravellers] = useState(2)
 
   function onSubmit(e) {
     e.preventDefault()
-    navigate(user ? '/dashboard' : '/signup')
+    navigate(isTraveller ? '/dashboard' : '/signup')
   }
 
   return (
@@ -247,7 +247,7 @@ function PlannerPreview() {
                 Generate Itinerary
               </Button>
               <p className="mt-3 text-center text-xs text-ink-muted">
-                {user ? 'Itinerary generation is coming soon.' : 'Create a free account to generate your itinerary.'}
+                {isTraveller ? 'Open your dashboard to generate your itinerary.' : 'Create a free account to generate your itinerary.'}
               </p>
             </GlassCard>
           </Reveal>
