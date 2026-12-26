@@ -206,3 +206,28 @@ class PartnerReview(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class NewsItem(Base):
+    """A news story from a Sri Lankan news feed, sorted by app/news.py into travel alerts or not.
+
+    Every story read is kept (relevant or not) so it is classified only once. Only the headline, link,
+    a short excerpt and YATHRA's own one-line advice are stored; the story stays on the publisher's site.
+    """
+
+    __tablename__ = "news_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    url: Mapped[str] = mapped_column(String(500), unique=True)
+    title: Mapped[str] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(60))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    excerpt: Mapped[str] = mapped_column(Text, default="")
+    relevant: Mapped[bool] = mapped_column(Boolean, default=False, index=True)  # affects travellers
+    category: Mapped[str] = mapped_column(String(20), default="")  # news.CATEGORIES
+    severity: Mapped[str] = mapped_column(String(10), default="low")  # low | medium | high
+    destinations: Mapped[list[str]] = mapped_column(JSON, default=list)  # catalog slugs it affects
+    nationwide: Mapped[bool] = mapped_column(Boolean, default=False)  # affects travel anywhere in the island
+    advice: Mapped[str] = mapped_column(String(300), default="")  # one line for travellers
+    classified_by: Mapped[str] = mapped_column(String(10), default="rules")  # gemini | rules
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

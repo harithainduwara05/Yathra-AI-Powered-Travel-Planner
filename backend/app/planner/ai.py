@@ -68,6 +68,8 @@ def mock_plan(facts: dict) -> dict:
                      "weather_note": note})
 
     tips = []
+    for alert in (facts.get("alerts") or [])[:2]:  # from today's news, most serious first
+        tips.append(f"Travel alert: {alert['title']}. {alert['advice']}".strip())
     if any(d["risk"] == "high" for d in facts["day_plan"][best["id"]]):
         tips.append("Some days look wet. The plan puts indoor sights on those days; check the forecast again the day before.")
     if facts["peak_season"]:
@@ -96,6 +98,9 @@ Tasks:
    2-4 activities per day at those stops, matching the interests. On days with risk "high", prefer
    indoor activities and add a short weather_note. Mention the drive on travel days.
 3. Give 2-4 short practical tips (weather, budget vs "budget.user_budget", peak season, safety).
+   "alerts" holds real travel alerts from today's Sri Lankan news. If one affects a stop or the whole
+   island, mention it in a tip (and in that day's weather_note if it is about weather or landslides).
+   Never invent an alert that is not in "alerts".
 
 Reply with JSON only, in this shape:
 {"recommended_route_id": str, "reason": str,

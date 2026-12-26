@@ -6,10 +6,12 @@
       → cost        budget_model.pkl for transport + rule-based stay, food, activities
       → AI          Gemini / mock: choose the route and write the day-by-day plan
       → partners    registered businesses near the stops that are free and fit the budget
+    news (app/news.py) gives the AI current travel alerts for the stops; serious ones become warnings
 """
 
 from datetime import datetime, time, timedelta, timezone
 
+from .. import news
 from ..config import get_settings
 from . import ai, budget, geo, partners, routing, weather
 
@@ -73,6 +75,15 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
     # 2. Weather for every stop over the trip dates
     weather_by_slug, weather_source = weather.trip_weather(stops, trip.start_date, trip.end_date)
 
+    # Travel alerts from today's news for the start and the stops (stored ones if the feeds are slow)
+    alerts = []
+    if db is not None:
+        news.refresh(db)
+        alerts = news.alerts(db, [trip.start_city, *stops], limit=8)
+        for a in alerts:
+            if a["severity"] == "high":
+                warnings.append(f"Travel alert ({a['source']}): {a['title']}")
+
     # 3. Cost of each route
     ownership = budget.ownership_for(trip.transport)
     public = trip.transport in ("public_transport", "train")
@@ -115,6 +126,8 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
         } for r in routes],
         "day_plan": {r["id"]: r["days"] for r in routes},
         "budget": {"user_budget": trip.budget_lkr or None, "other_costs": extras},
+        "alerts": [{k: a[k] for k in ("title", "category", "severity", "destinations", "nationwide", "advice")}
+                   for a in alerts],
     }
     result, ai_source, w = ai.plan(facts, s.gemini_api_key if use_ai else "", s.gemini_model)
     if w:
