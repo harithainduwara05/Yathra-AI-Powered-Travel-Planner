@@ -67,7 +67,8 @@ _Last updated: 2026-12-26_
 | Place details panel | ✅ Done: photos, contact, rooms/services with prices for your dates, booking request, reviews; Google places show Google rating, hours and a "not checked" note |
 | Traveller reviews of partners | ✅ Done: one per accepted booking once it has started; average shown everywhere and used in partner ranking |
 | Trip cost with partner prices | ✅ Done: the plan's cost card uses partner prices where a partner was picked and marks each line "partner price" or "estimate" |
-| News API | ⛔ Not started |
+| Live travel alerts from news | ✅ Done: Ada Derana, Newswire and EconomyNext RSS sorted by Gemini (keyword rules as fallback); own page "Live alerts" (`/dashboard/alerts`, in the menu), also on the trip page and overview, given to the AI planner and to YATHRA AI chat (`get_travel_alerts`) |
+| Re-plan monitor (re-plan when news or weather changes) | ⛔ Not started: alerts are shown and used when a plan is made, but saved plans are not changed automatically |
 | Partner site (`/partners`, `/partners/login`, join steps, dashboard) | ✅ Done: dedicated partner login, "For Travellers" switch, sliding active-section nav underline, mobile menu, 6-step sign-up, bookings, services, photos, blocked dates |
 | Partners in AI trip plans | ✅ Done: matched by place, dates, group size, budget and rating; shown as cards under the plan, as lines in the day plan, and used by YATHRA AI chat |
 | Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates |
@@ -136,6 +137,25 @@ distances and costs, with errors passing from one agent to the next.
 The main `budget` is still the average-based estimate; the trip page shows `partners.budget` (the same
 total with partner prices) when there are picks. YATHRA AI chat uses the same code through its
 `find_partners` tool, which now also returns each partner's rating.
+
+### Live travel alerts from news (implemented 2026-12-26)
+
+`backend/app/news.py`, no API key needed for the news itself:
+
+1. **Read:** RSS feeds of Ada Derana, Newswire and EconomyNext, stories from the last 72 hours. At most
+   every 15 minutes, and only when someone asks for alerts (no background job). NewsFirst refuses bots
+   and GDELT rate-limits hard (429), so they are not used.
+2. **Sort:** Gemini decides per story whether it changes a visitor's travel (floods, landslides, road and
+   rail disruption, strikes, curfews, outbreaks, park closures, fuel or power cuts), the category, the
+   severity (high / medium / low), the affected destinations (catalog slugs only, never guessed),
+   whether it is island-wide, and one line of advice. Its answer is checked against the allowed values.
+   Without a key or when Gemini fails, keyword rules do the same roughly (towns and districts map to
+   destinations, e.g. Badulla → Ella; anniversaries are skipped), and Gemini re-sorts them later.
+3. **Store:** every story read goes into `news_items` (headline, link, short excerpt, our advice) so it
+   is sorted once; stories older than 7 days are deleted. The story itself stays on the publisher's site.
+4. **Use:** `GET /api/news/alerts`; the "Live alerts" page (`/dashboard/alerts`: all of Sri Lanka or one coming trip, plus where the news comes from and which sources answered), the trip page ("Travel alerts", with other alerts in Sri Lanka
+   folded), the overview ("In the news"), the AI planner (alerts go into Gemini's facts and serious ones
+   into the plan's warnings) and YATHRA AI chat (`get_travel_alerts`).
 
 ### Places near your stops (implemented 2026-12-26)
 
@@ -403,6 +423,7 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | GET | `/api/places/google/{place_id}` | Bearer | | Google place details; `404` without a Maps key, `502` if Google fails |
 | GET | `/api/places/photo` | none (signed) | `?ref&sig` | `302` to the Google photo; `404` if the signature is wrong |
 | GET | `/api/partners/businesses/{id}/reviews` | Bearer (partner) | | reviews of the partner's business, newest first |
+| GET | `/api/news/alerts` | Bearer | `?destinations=kandy,ella&hours=72` | `{alerts[], other_alerts[], window_hours, updated_at, sources[{name, ok}]}`; reads the feeds again if the last read is over 15 minutes old |
 
 - `user` = `{id, full_name, email, created_at}`
 - Trip body: `{title, start_city, destinations[] (ordered slugs, 1–12), start_date, end_date, travelers (1–50),
@@ -422,6 +443,8 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
   `partner_blocks` (→services; closed days), `partner_bookings` (→businesses, services, users, trips;
   pending | accepted | declined | cancelled) and `partner_recommendations` (which trips a service was
   put in). All new tables, so `create_all` adds them without a migration.
+- `news_items(id, url UNIQUE, title, source, published_at, excerpt, relevant, category, severity,
+  destinations JSON, nationwide, advice, classified_by gemini|rules, created_at)`: every news story read, kept 7 days.
 - `partner_reviews(id, business_id→businesses, traveller_id→users, booking_id UNIQUE→bookings, rating 1–5,
   comment, created_at, updated_at)`: one review per booking, so only real customers rate, once each.
 
@@ -555,6 +578,11 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 - On the current Google key, the Places API returns no photos (the `photos` field is empty even in
   Place Details), so Google places show a category icon instead. The photo code works as soon as
   Google sends photos. Each Google photo shown costs a Place Photos call.
+- News alerts depend on three RSS feeds; if a site changes or blocks its feed, that source drops out
+  (the trip page says which source could not be reached). The AI sorting can still be wrong: every
+  alert links to the original story. Alerts are today's news, so for a trip weeks away they say to
+  check again closer to the date. Saved plans are not re-planned when news changes.
+- The 15-minute news refresh and the Gemini back-off are kept per server process, in memory.
 - Check Google's Maps Platform terms before production: Google results are kept in memory for
   30 minutes, and Google cards must keep the "Google Maps" label.
 - Partners are matched around stops only, not along the road between them, and only near the 16
@@ -588,6 +616,30 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-26: Live alerts page
+- **Frontend:** `pages/dashboard/Alerts.jsx` at `/dashboard/alerts`: alerts for all of Sri Lanka or one
+  coming trip, severity counts, "Where the news comes from" (read, sort, keep) and each source's status.
+  "Live alerts" moved from the menu's "Coming soon" list to a real link.
+- **Backend:** a request that arrives while the feeds are being read now waits for that read instead of
+  showing the old source status; when every feed fails (network blip) they are read again after 2
+  minutes, not 15.
+- **Verified:** 38 backend tests (1 new); menu and page screenshots in headless Edge with no page
+  errors; `oxlint` and `vite build` clean.
+
+### 2026-12-26: Live travel alerts from Sri Lankan news
+- **Backend:** `app/news.py` (RSS reader, Gemini sorting with checked output, keyword-rule fallback with
+  back-off and later re-sorting), `news_items` table, `routers/news.py` (`GET /api/news/alerts`);
+  `planner/service.py` and `planner/ai.py` give alerts to the planner (tips, warnings for serious ones,
+  also in the no-key planner); `get_travel_alerts` tool in `assistant.py`.
+- **Frontend:** `lib/news.js` (`useTravelAlerts`, icons, severity styles), `components/news/TravelAlerts.jsx`;
+  "Travel alerts" on the trip page, "In the news" in the overview's Trip alerts card (replaces the
+  "coming in a later phase" note).
+- **Verified:** 37 backend unit tests (8 new, no network); a live read of the three feeds (59 stories,
+  sorted by Gemini; on 26 December the rules wrongly flagged tsunami-anniversary stories, now skipped);
+  the chat tool and `GET /api/news/alerts` on the local PostgreSQL; a re-planned trip whose Gemini tips
+  mention the Kandy landslide warning; screenshots of the trip page and overview in headless Edge with
+  no page errors. `oxlint` and `vite build` clean.
 
 ### 2026-12-26: Places near your stops, place details, reviews and partner prices on the trip page
 - **Backend:** `partner_reviews` table and `app/reviews.py` (Bayesian rating); rating added to partner

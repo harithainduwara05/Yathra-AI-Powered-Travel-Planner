@@ -7,7 +7,7 @@ from sqlalchemy import inspect, text
 
 from .config import get_settings
 from .database import Base, engine
-from .routers import auth, bookings, chat, explore, partners, places, profile, trips
+from .routers import auth, bookings, chat, explore, news, partners, places, profile, trips
 
 
 def _ensure_user_role_column() -> None:
@@ -46,6 +46,7 @@ app.include_router(chat.router)
 app.include_router(partners.router)
 app.include_router(bookings.router)
 app.include_router(explore.router)
+app.include_router(news.router)
 
 # Partner photos. Only files re-encoded by /api/partners/images are ever written here.
 get_settings().upload_path.mkdir(parents=True, exist_ok=True)

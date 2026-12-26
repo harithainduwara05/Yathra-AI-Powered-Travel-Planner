@@ -8,6 +8,7 @@ import PlaceImage from '../../components/dashboard/PlaceImage'
 import TripPlan from '../../components/dashboard/TripPlan'
 import { PhaseBadge } from '../../components/dashboard/TripCard'
 import { useWeather } from '../../components/dashboard/WeatherCard'
+import TravelAlerts from '../../components/news/TravelAlerts'
 import NearbyPlaces from '../../components/places/NearbyPlaces'
 import PlaceDrawer from '../../components/places/PlaceDrawer'
 import Button from '../../components/ui/Button'
@@ -190,6 +191,7 @@ export default function TripDetail() {
         </div>
 
         <div className="flex flex-col gap-5">
+          {phase !== 'past' && <TravelAlerts slugs={[trip.start_city, ...trip.destinations]} startsIn={startsIn} />}
           <Section title="Budget" icon={Wallet}>
             <p className="text-3xl font-extrabold tracking-tight text-ink">{formatLKR(trip.budget_lkr)}</p>
             <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
