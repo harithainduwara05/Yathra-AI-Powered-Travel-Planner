@@ -188,3 +188,21 @@ class PartnerRecommendation(Base):
     trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), index=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("partner_services.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PartnerReview(Base):
+    """A traveller's rating of a business, written after a stay or visit it accepted. One per booking,
+    so only real customers rate and nobody can rate the same booking twice."""
+
+    __tablename__ = "partner_reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("partner_businesses.id", ondelete="CASCADE"), index=True)
+    traveller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    booking_id: Mapped[int] = mapped_column(ForeignKey("partner_bookings.id", ondelete="CASCADE"), unique=True)
+    rating: Mapped[int] = mapped_column(Integer)  # 1 to 5
+    comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

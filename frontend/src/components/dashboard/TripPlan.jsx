@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
-  BadgeCheck, Car, ChevronDown, CloudRain, Gauge, Lightbulb, Route, TriangleAlert, Van, Wallet,
+  BadgeCheck, Car, ChevronDown, ChevronRight, CloudRain, Gauge, Lightbulb, Route, TriangleAlert, Van, Wallet,
 } from 'lucide-react'
 import { Alert } from '../AuthLayout'
+import { PlaceThumb } from '../places/PlaceBits'
+import { Rating } from '../places/Stars'
 import Button from '../ui/Button'
 import { Select } from '../ui/Field'
 import GlassCard from '../ui/GlassCard'
@@ -79,29 +81,86 @@ function RouteCard({ route, recommended, selected, onSelect }) {
   )
 }
 
-function Budget({ budget }) {
+/**
+ * The trip's cost. With partners in the plan, their real prices replace the matching parts of the
+ * AI estimate (planner/partners.py), and each line says whether it is a partner price or an estimate.
+ */
+function Budget({ budget, partners }) {
+  const real = partners?.budget && partners.picks.length > 0 ? partners.budget : null
+  const groups = new Set(partners?.picks.map((p) => p.group))
   const rows = [
-    [budget.transport_kind === 'public' ? 'Bus / train fares' : 'Transport (cost model)', budget.transport.estimate],
-    ['Stay', budget.stay],
-    ['Food', budget.food],
-    ['Activities & tickets', budget.activities],
+    [budget.transport_kind === 'public' ? 'Bus / train fares' : 'Transport', real?.transport ?? budget.transport.estimate, groups.has('vehicle')],
+    ['Stay', real?.stay ?? budget.stay, groups.has('stay')],
+    ['Food', real?.food ?? budget.food, groups.has('food')],
+    ['Activities & tickets', real?.activities ?? budget.activities, groups.has('experience')],
   ]
-  const verdict = budget.verdict && VERDICT[budget.verdict]
+  const verdict = real
+    ? real.user_budget && VERDICT[real.within_budget ? 'within' : 'over']
+    : budget.verdict && VERDICT[budget.verdict]
+  const difference = real ? real.difference : budget.difference
+  const partnerCount = new Set(partners?.picks.map((p) => p.business_id)).size
   return (
     <div className="rounded-2xl bg-white/60 p-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-ink"><Wallet className="h-4 w-4 text-brand-600" />Predicted cost</h3>
-      <p className="mt-2 text-2xl font-extrabold tracking-tight text-ink">{formatLKR(budget.total.estimate)}</p>
-      <p className="text-xs text-ink-muted">Likely {formatLKR(budget.total.low)} – {formatLKR(budget.total.high)}</p>
-      <dl className="mt-3 flex flex-col gap-1.5 text-sm">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-3"><dt className="text-ink-soft">{label}</dt><dd className="font-semibold text-ink">{formatLKR(value)}</dd></div>
+      <h3 className="flex items-center gap-2 text-sm font-bold text-ink"><Wallet className="h-4 w-4 text-brand-600" />{real ? 'Trip cost' : 'Predicted cost'}</h3>
+      <p className="mt-2 text-2xl font-extrabold tracking-tight text-ink">{formatLKR(real ? real.total : budget.total.estimate)}</p>
+      {real ? (
+        <p className="text-xs text-ink-muted">
+          Uses real prices from {partnerCount} verified partner{partnerCount > 1 ? 's' : ''}. The AI estimate alone was {formatLKR(budget.total.estimate)}.
+        </p>
+      ) : (
+        <p className="text-xs text-ink-muted">Likely {formatLKR(budget.total.low)} – {formatLKR(budget.total.high)}</p>
+      )}
+      <dl className="mt-3 flex flex-col gap-2 text-sm">
+        {rows.map(([label, value, partner]) => (
+          <div key={label} className="flex items-center justify-between gap-3">
+            <dt className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-ink-soft">
+              {label}
+              {real && (partner
+                ? <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-brand-700"><BadgeCheck className="h-3 w-3" />partner price</span>
+                : <span className="text-[10px] font-semibold text-ink-muted">estimate</span>)}
+            </dt>
+            <dd className="shrink-0 font-semibold text-ink">{formatLKR(value)}</dd>
+          </div>
         ))}
       </dl>
       {verdict && (
         <p className={`mt-3 border-t border-ink/10 pt-3 text-sm font-bold ${verdict.cls}`}>
-          {verdict.label}: {formatLKR(Math.abs(budget.difference))} {budget.difference >= 0 ? 'to spare' : 'more than'} your {formatLKR(budget.user_budget)}
+          {verdict.label}: {formatLKR(Math.abs(difference))} {difference >= 0 ? 'to spare' : 'more than'} your {formatLKR(real?.user_budget ?? budget.user_budget)}
         </p>
       )}
+    </div>
+  )
+}
+
+const PICK_LABELS = { stay: 'Stay', food: 'Meal', vehicle: 'Vehicle hire', experience: 'Experience' }
+
+const dayLabel = (days) => (days.length > 1 ? `Days ${days[0]}–${days.at(-1)}` : `Day ${days[0]}`)
+
+/** The verified partners the planner put into this plan; each opens its details. */
+function PlanPartners({ picks, onOpen }) {
+  return (
+    <div>
+      <h3 className="flex items-center gap-2 text-sm font-bold text-ink"><BadgeCheck className="h-4 w-4 text-brand-600" />Verified partners in your plan</h3>
+      <p className="mt-1 text-xs text-ink-muted">Picked for your dates, group and budget. Their prices are in the cost above. Nothing is booked until you ask.</p>
+      <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        {picks.map((p) => (
+          <li key={`${p.group}-${p.service_id}-${p.start_date}`}>
+            <button
+              type="button" onClick={() => onOpen(p)}
+              className="group flex w-full items-center gap-3 rounded-2xl bg-white/75 p-2.5 text-left ring-1 ring-brand-100 transition hover:bg-white hover:shadow-glass"
+            >
+              <PlaceThumb place={{ verified: true, category: p.category, group: p.group === 'vehicle' ? 'experience' : p.group }} src={p.image} className="h-16 w-16 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">{PICK_LABELS[p.group]} · {dayLabel(p.days)}</p>
+                <p className="truncate text-sm font-bold text-ink">{p.business}</p>
+                <p className="truncate text-xs text-ink-muted">{p.service} · {formatLKR(p.cost_lkr)}</p>
+                {p.rating && <Rating rating={p.rating} />}
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -152,7 +211,8 @@ function ModelInputs({ inputs }) {
   )
 }
 
-export default function TripPlan({ trip }) {
+/** onPlanned: called after a new plan is made. onOpenPlace(place, context): show a partner's details. */
+export default function TripPlan({ trip, onPlanned, onOpenPlace }) {
   const [plan, setPlan] = useState()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -182,7 +242,9 @@ export default function TripPlan({ trip }) {
     setError('')
     setPicked(null)
     try {
-      setPlan(await api.planTrip(trip.id, { vehicle: vehicle || null, departure_time: departure }))
+      const next = await api.planTrip(trip.id, { vehicle: vehicle || null, departure_time: departure })
+      setPlan(next)
+      onPlanned?.(next)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -192,13 +254,18 @@ export default function TripPlan({ trip }) {
 
   const best = plan?.routes.find((r) => r.id === plan.recommended_route_id)
   const selectedId = plan?.routes.some((r) => r.id === picked) ? picked : plan?.recommended_route_id
+  const picks = plan?.partners?.picks ?? [] // plans saved before the partner site have none
+  const openPick = (p) => onOpenPlace?.(
+    { source: 'yathra', verified: true, id: `y-${p.business_id}`, business_id: p.business_id, name: p.business, category: p.category, group: p.group, image: p.image },
+    { tripId: trip.id, start: p.start_date, end: p.end_date, guests: trip.travelers, stopName: p.destination_name },
+  )
 
   return (
     <GlassCard strong className="relative overflow-hidden p-5 sm:p-6">
       <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-brand-200/40 blur-2xl" />
       <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><Van className="h-4 w-4 -scale-x-100 text-brand-600" />AI trip plan</h2>
       <p className="mt-2 max-w-xl text-sm text-ink-soft">
-        YATHRA finds the best road for your stops, checks the weather on your dates and predicts what the trip will cost.
+        YATHRA finds the best road for your stops, checks the weather on your dates and works out the cost, using real prices from verified partners wherever it can.
       </p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
@@ -246,8 +313,10 @@ export default function TripPlan({ trip }) {
                 />
               ))}
             </ul>
-            <Budget budget={plan.budget} />
+            <Budget budget={plan.budget} partners={plan.partners} />
           </div>
+
+          {picks.length > 0 && <PlanPartners picks={picks} onOpen={openPick} />}
 
           <Suspense fallback={<div className="grid h-80 place-items-center rounded-2xl bg-white/60"><Spinner /></div>}>
             <RouteMap routes={plan.routes} selectedId={selectedId} onSelect={setPicked} />

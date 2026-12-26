@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowLeft, CalendarDays, CheckCircle2, CloudRain, Flag, Heart, MapPin, Pencil, StickyNote, Trash2, Users, Wallet,
 } from 'lucide-react'
@@ -8,6 +8,8 @@ import PlaceImage from '../../components/dashboard/PlaceImage'
 import TripPlan from '../../components/dashboard/TripPlan'
 import { PhaseBadge } from '../../components/dashboard/TripCard'
 import { useWeather } from '../../components/dashboard/WeatherCard'
+import NearbyPlaces from '../../components/places/NearbyPlaces'
+import PlaceDrawer from '../../components/places/PlaceDrawer'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, Spinner } from '../../components/ui/States'
@@ -62,6 +64,11 @@ export default function TripDetail() {
   const [actionError, setActionError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(null) // { place, context } shown in the details panel
+  const [planKey, setPlanKey] = useState('') // a new plan changes the days at each stop
+  const openPlace = useCallback((place, context) => setOpen({ place, context }), [])
+  const closePlace = useCallback(() => setOpen(null), [])
+  const planned = useCallback((plan) => setPlanKey(plan.generated_at), [])
 
   useEffect(() => {
     api.trip(id).then(setTrip).catch((err) => setError(err.message))
@@ -178,7 +185,8 @@ export default function TripDetail() {
             )}
           </Section>
 
-          <TripPlan trip={trip} />
+          <TripPlan trip={trip} onPlanned={planned} onOpenPlace={openPlace} />
+          {phase !== 'past' && <NearbyPlaces trip={trip} planKey={planKey} onOpen={openPlace} />}
         </div>
 
         <div className="flex flex-col gap-5">
@@ -208,6 +216,8 @@ export default function TripDetail() {
           </Section>
         </div>
       </div>
+
+      <PlaceDrawer place={open?.place} context={open?.context} onClose={closePlace} />
     </>
   )
 }

@@ -1,4 +1,4 @@
-"""The traveller's side of partner bookings: ask, list, cancel. The partner answers in routers/partners.py."""
+"""The traveller's side of partner bookings: ask, list, cancel and rate. The partner answers in routers/partners.py."""
 
 from datetime import date
 
@@ -6,26 +6,34 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import reviews
 from ..availability import Availability, price, units_needed
 from ..database import get_db
-from ..models import PartnerBooking, PartnerBusiness, PartnerService, Trip, User
-from ..partner_schemas import BookingIn, TravellerBookingOut
+from ..models import PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, Trip, User
+from ..partner_schemas import BookingIn, ReviewIn, TravellerBookingOut
 from ..security import require_traveller
 
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 
 
-def _out(b: PartnerBooking, name: str) -> TravellerBookingOut:
-    return TravellerBookingOut(**{k: getattr(b, k) for k in TravellerBookingOut.model_fields if k != "business_name"},
-                               business_name=name)
+EXTRA = ("business_name", "reviewable", "review_rating", "review_comment")
+
+
+def _out(b: PartnerBooking, name: str, review: PartnerReview | None = None) -> TravellerBookingOut:
+    return TravellerBookingOut(
+        **{k: getattr(b, k) for k in TravellerBookingOut.model_fields if k not in EXTRA},
+        business_name=name, reviewable=reviews.reviewable(b),
+        review_rating=review.rating if review else None, review_comment=review.comment if review else "",
+    )
 
 
 @router.get("", response_model=list[TravellerBookingOut])
 def my_bookings(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
-    rows = db.execute(select(PartnerBooking, PartnerBusiness.name)
+    rows = db.execute(select(PartnerBooking, PartnerBusiness.name, PartnerReview)
                       .join(PartnerBusiness, PartnerBusiness.id == PartnerBooking.business_id)
+                      .outerjoin(PartnerReview, PartnerReview.booking_id == PartnerBooking.id)
                       .where(PartnerBooking.traveller_id == user.id).order_by(PartnerBooking.id.desc())).all()
-    return [_out(b, name) for b, name in rows]
+    return [_out(b, name, r) for b, name, r in rows]
 
 
 @router.post("", response_model=TravellerBookingOut, status_code=status.HTTP_201_CREATED)
@@ -77,3 +85,23 @@ def cancel_booking(booking_id: int, user: User = Depends(require_traveller), db:
     db.commit()
     db.refresh(booking)
     return _out(booking, db.get(PartnerBusiness, booking.business_id).name)
+
+
+@router.put("/{booking_id}/review", response_model=TravellerBookingOut)
+def review_booking(booking_id: int, data: ReviewIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    """Rate a business after a booking it accepted has begun. Saying it again changes the rating."""
+    booking = db.get(PartnerBooking, booking_id)
+    if booking is None or booking.traveller_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if not reviews.reviewable(booking):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can rate a place once your accepted booking has started")
+    review = db.scalar(select(PartnerReview).where(PartnerReview.booking_id == booking.id))
+    if review is None:
+        review = PartnerReview(business_id=booking.business_id, traveller_id=user.id, booking_id=booking.id,
+                               rating=data.rating, comment=data.comment)
+        db.add(review)
+    else:
+        review.rating, review.comment = data.rating, data.comment
+    db.commit()
+    db.refresh(review)
+    return _out(booking, db.get(PartnerBusiness, booking.business_id).name, review)

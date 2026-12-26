@@ -10,14 +10,17 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import reviews
 from ..availability import Availability
 from ..catalog import PARTNER_CATEGORIES
 from ..config import get_settings
 from ..database import get_db
-from ..models import PartnerBlock, PartnerBooking, PartnerBusiness, PartnerRecommendation, PartnerService, User
+from ..models import (
+    PartnerBlock, PartnerBooking, PartnerBusiness, PartnerRecommendation, PartnerReview, PartnerService, User,
+)
 from ..partner_schemas import (
     BlockIn, BlockOut, BookingReply, BusinessCreate, BusinessIn, BusinessOut, NearestPlace, PartnerBookingOut,
-    ServiceIn, ServiceOut,
+    RatingOut, ReviewOut, ServiceIn, ServiceOut,
 )
 from ..planner.partners import MATCH_RADIUS_KM, nearest_destination
 from ..security import require_partner
@@ -118,13 +121,15 @@ def _business_out(businesses: list[PartnerBusiness], db: Session) -> list[Busine
         PartnerBlock.service_id.in_(sids), PartnerBlock.end_date >= date.today()).order_by(PartnerBlock.start_date)).all()
     counts = dict(db.execute(select(PartnerRecommendation.service_id, func.count()).where(
         PartnerRecommendation.service_id.in_(sids)).group_by(PartnerRecommendation.service_id)).all())
+    ratings = reviews.summaries(db, ids)
     out = []
     for b in businesses:
         near, km = nearest_destination(b.lat, b.lon)
-        fields = {k: getattr(b, k) for k in BusinessOut.model_fields if k not in ("nearest", "services")}
+        fields = {k: getattr(b, k) for k in BusinessOut.model_fields if k not in ("nearest", "services", "rating")}
         out.append(BusinessOut(
             **fields,
             nearest=NearestPlace(slug=near["slug"], name=near["name"], distance_km=round(km, 1), in_range=km <= MATCH_RADIUS_KM),
+            rating=RatingOut(**ratings[b.id]) if b.id in ratings else None,
             services=[ServiceOut(
                 **{k: getattr(s, k) for k in ServiceOut.model_fields if k not in ("blocks", "recommended")},
                 blocks=[BlockOut.model_validate(x) for x in blocks if x.service_id == s.id],
@@ -246,6 +251,16 @@ def business_bookings(business_id: int, user: User = Depends(require_partner), d
     rows = db.execute(select(PartnerBooking, User.full_name).join(User, User.id == PartnerBooking.traveller_id)
                       .where(PartnerBooking.business_id == b.id).order_by(PartnerBooking.id.desc())).all()
     return [_booking_out(x, name) for x, name in rows]
+
+
+@router.get("/businesses/{business_id}/reviews", response_model=list[ReviewOut])
+def business_reviews(business_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
+    """What travellers said about this business, newest first."""
+    b = _own_business(business_id, user, db)
+    names = dict(db.execute(select(PartnerReview.id, PartnerBooking.service_name)
+                            .join(PartnerBooking, PartnerBooking.id == PartnerReview.booking_id)
+                            .where(PartnerReview.business_id == b.id)).all())
+    return [ReviewOut(**r, service_name=names.get(r["id"])) for r in reviews.recent(db, b.id, limit=50)]
 
 
 @router.post("/bookings/{booking_id}/reply", response_model=PartnerBookingOut)

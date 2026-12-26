@@ -4,8 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..database import get_db
 from ..models import PartnerRecommendation, Trip, TripPlan, User, UserPreferences
+from ..planner import places
 from ..planner.service import plan_trip
 from ..schemas import PlanOptions, TripIn, TripOut
 from ..security import require_traveller
@@ -109,3 +111,13 @@ def saved_plan(trip_id: int, user: User = Depends(require_traveller), db: Sessio
     if saved is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No plan yet")
     return {**saved.plan, "options": saved.options}
+
+
+@router.get("/{trip_id}/nearby")
+def nearby(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    """Places to stay, eat and visit near each stop: verified YATHRA partners first (best rated), then
+    Google Maps places where there are too few partners. Availability needs a saved plan, which fixes
+    the day each stop is visited."""
+    trip = _own_trip(trip_id, user, db)
+    saved = db.get(TripPlan, trip.id)
+    return places.nearby(db, trip, saved.plan if saved else None, get_settings().google_maps_api_key)

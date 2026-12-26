@@ -2,6 +2,7 @@ import { ArrowRight, CalendarCheck, Circle, CircleCheck, Clock, Eye, Mail, Pause
 import { Link } from 'react-router-dom'
 import BookingCard from '../../components/partners/BookingCard'
 import BusinessGrowthChart from '../../components/partners/BusinessGrowthChart'
+import GuestReviews from '../../components/partners/GuestReviews'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
@@ -130,6 +131,7 @@ export default function PartnerOverview() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
+          <GuestReviews key={business.id} business={business} />
           <GlassCard strong className="p-5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><Mail className="h-4 w-4 text-brand-600" />Business email</h2>
             {business.email ? (

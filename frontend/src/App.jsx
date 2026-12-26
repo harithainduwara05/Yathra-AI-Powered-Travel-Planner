@@ -6,6 +6,7 @@ import { Spinner } from './components/ui/States'
 import { AuthProvider } from './context/AuthContext'
 import { LoginIntroProvider } from './context/LoginIntroContext'
 import { ProfileProvider } from './context/ProfileContext'
+import Bookings from './pages/dashboard/Bookings'
 import Overview from './pages/dashboard/Overview'
 import Profile from './pages/dashboard/Profile'
 import TripDetail from './pages/dashboard/TripDetail'
@@ -64,6 +65,7 @@ export default function App() {
                 <Route path="trips/new" element={<TripForm />} />
                 <Route path="trips/:id" element={<TripDetail />} />
                 <Route path="trips/:id/edit" element={<TripForm />} />
+                <Route path="bookings" element={<Bookings />} />
                 <Route path="profile" element={<Profile />} />
               </Route>
             </Route>

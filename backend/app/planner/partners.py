@@ -3,11 +3,13 @@
 Plain rules, not the LLM, so a plan can never contain a made-up business or price:
 
     filter   approved and active, near the stop (or serves it), free on the dates, enough places
-    rank     price against this trip's budget 40, distance 25, interests 20, complete listing 15
+    rank     price against this trip's budget 35, traveller rating 20, distance 20, interests 15,
+             complete listing 10
     fit      while the plan is over the traveller's budget, take a cheaper stay or drop an extra
 
-There are no reviews yet, so there is no rating in the ranking. Each pick says which part of the
-planner's average-based estimate it replaces, so the new total does not count anything twice.
+The rating is the Bayesian average from reviews.py, so a business without reviews is neither
+pushed up nor buried. Each pick says which part of the planner's average-based estimate it
+replaces, so the new total does not count anything twice.
 """
 
 from datetime import timedelta
@@ -15,6 +17,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import reviews
 from ..availability import Availability, price, units_needed
 from ..catalog import DESTINATIONS, PARTNER_CATEGORIES
 from ..models import PartnerBusiness, PartnerService
@@ -38,15 +41,17 @@ def _distance(b: PartnerBusiness, slug: str) -> float | None:
     return km if km <= MATCH_RADIUS_KM or slug in (b.service_areas or []) else None
 
 
-def _score(s: PartnerService, b: PartnerBusiness, cost: float, target: float, km: float, interests: set) -> float:
+def _score(s: PartnerService, b: PartnerBusiness, cost: float, target: float, km: float, interests: set,
+           rating: dict | None = None) -> float:
     fit = 1.0 if cost <= target else max(0.0, 2 - cost / target) if target else 0.0
     near = max(0.0, 1 - km / MATCH_RADIUS_KM)
     likes = len(interests & set(s.interests)) / min(len(interests), len(s.interests)) if interests and s.interests else 0.5
     complete = (bool(s.images or b.images) + bool(s.description or b.description) + bool(s.features)) / 3
-    return 40 * fit + 25 * near + 20 * likes + 15 * complete
+    stars = (reviews.weighted(rating) - 1) / 4
+    return 35 * fit + 20 * stars + 20 * near + 15 * likes + 10 * complete
 
 
-def _pick(group, s, b, slug, cost, replaces, score, km, travelers, start, end, days, nights=None) -> dict:
+def _pick(group, s, b, slug, cost, replaces, score, km, travelers, start, end, days, nights=None, rating=None) -> dict:
     return {
         "group": group, "category": b.category, "destination": slug, "destination_name": geo.place(slug)["name"],
         "business_id": b.id, "business": b.name, "service_id": s.id, "service": s.name,
@@ -55,7 +60,7 @@ def _pick(group, s, b, slug, cost, replaces, score, km, travelers, start, end, d
         "cost_lkr": round(cost), "replaces_lkr": round(replaces), "score": round(score, 1),
         "distance_km": round(km, 1), "lat": b.lat, "lon": b.lon, "address": b.address,
         "phone": b.phone, "whatsapp": b.whatsapp, "features": s.features, "interests": s.interests,
-        "image": (s.images or b.images or [None])[0],
+        "image": (s.images or b.images or [None])[0], "rating": rating,
     }
 
 
@@ -84,6 +89,7 @@ def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict,
     for s, b in rows:
         by_group[PARTNER_CATEGORIES[b.category]["group"]].append((s, b))
     free = Availability(db, [s.id for s, _ in rows], trip.start_date, trip.end_date + timedelta(days=1))
+    ratings = reviews.summaries(db, list({b.id for _, b in rows}))
 
     choices: list[list[dict]] = []  # per slot: candidates, best first
 
@@ -108,8 +114,9 @@ def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict,
             if km is None or not free.fits(s, start, end, group_size):
                 continue
             cost = price(s, start, end, group_size)
-            found.append(_pick("stay", s, b, slug, cost, average, _score(s, b, cost, average * ratio, km, interests),
-                               km, group_size, start, end, list(range(first, first + n)), n))
+            r = ratings.get(b.id)
+            found.append(_pick("stay", s, b, slug, cost, average, _score(s, b, cost, average * ratio, km, interests, r),
+                               km, group_size, start, end, list(range(first, first + n)), n, r))
         add(found)
 
     # One meal and one guide or activity per place, on the driest day there that works
@@ -130,8 +137,9 @@ def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict,
                 cost = price(s, date_of[day], date_of[day], group_size)
                 # The day's activity allowance also covers tickets, so a cheaper guide does not lower it
                 replaces = average if group == "food" else min(average, cost)
-                found.append(_pick(group, s, b, slug, cost, replaces, _score(s, b, cost, average * ratio, km, interests),
-                                   km, group_size, date_of[day], date_of[day], [day]))
+                r = ratings.get(b.id)
+                found.append(_pick(group, s, b, slug, cost, replaces, _score(s, b, cost, average * ratio, km, interests, r),
+                                   km, group_size, date_of[day], date_of[day], [day], rating=r))
             add(found)
 
     # A hired vehicle for the whole trip, picked up at the start city
@@ -145,9 +153,10 @@ def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict,
             fuel = 0 if "fuel_included" in s.features else distance_km / HIRED_KM_PER_L * budget.fuel_price("Petrol_92")[0] * n
             extra_km = max(0.0, distance_km - s.km_per_day * n_days) * (s.extra_km_lkr or 0) * n if s.km_per_day else 0
             cost = price(s, trip.start_date, trip.end_date, group_size) + fuel + extra_km
+            r = ratings.get(b.id)
             p = _pick("vehicle", s, b, trip.start_city, cost, transport["estimate"],
-                      _score(s, b, cost, transport["estimate"] * ratio, km, interests), km, group_size,
-                      trip.start_date, trip.end_date, [d["day"] for d in days])
+                      _score(s, b, cost, transport["estimate"] * ratio, km, interests, r), km, group_size,
+                      trip.start_date, trip.end_date, [d["day"] for d in days], rating=r)
             p.update(fuel_lkr=round(fuel), extra_km_lkr=round(extra_km), with_driver="driver_included" in s.features)
             found.append(p)
         add(found)
@@ -229,6 +238,7 @@ def search(db: Session, slug: str, category: str | None, start, end, guests: int
     rows = [(s, b, _distance(b, slug)) for s, b in db.execute(query)]
     rows = [r for r in rows if r[2] is not None]
     free = Availability(db, [s.id for s, _, _ in rows], start, end)
+    ratings = reviews.summaries(db, list({b.id for _, b, _ in rows}))
     out = []
     for s, b, km in rows:
         one_day = s.unit in ("person", "group")
@@ -244,5 +254,6 @@ def search(db: Session, slug: str, category: str | None, start, end, guests: int
             "price_lkr": s.price_lkr, "price_unit": UNIT_LABELS[s.unit], "units_needed": units_needed(s, guests),
             "total_lkr": price(s, start, last, guests), "capacity": s.capacity, "features": s.features,
             "distance_km": round(km, 1), "address": b.address, "phone": b.phone,
+            "rating": ratings.get(b.id),  # None = no reviews yet
         })
     return sorted(out, key=lambda x: x["total_lkr"])[:limit]

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bell, ChevronDown, Compass, LayoutDashboard, LogOut, Map, Plus, UserRound, Van } from 'lucide-react'
+import { Bell, CalendarCheck, ChevronDown, Compass, LayoutDashboard, LogOut, Map, Plus, UserRound, Van } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
@@ -13,6 +13,7 @@ const NAV = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/dashboard/trips/new', label: 'Plan a trip', icon: Plus },
   { to: '/dashboard/trips', label: 'My trips', icon: Map, exclude: '/dashboard/trips/new' },
+  { to: '/dashboard/bookings', label: 'Bookings', icon: CalendarCheck },
   { to: '/dashboard/profile', label: 'Profile', icon: UserRound },
 ]
 

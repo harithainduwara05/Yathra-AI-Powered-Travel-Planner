@@ -42,7 +42,7 @@ From the proposal:
 
 ## 1. Project status
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-26_
 
 | Area | Status |
 |---|---|
@@ -63,12 +63,16 @@ _Last updated: 2026-12-23_
 | Saved trip plans | ✅ Done: the last plan per trip is stored (`trip_plans`) and reloads after a refresh; dropped when the route, dates or group change |
 | Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
 | Maps API (Google Routes) | 🟡 Code done, untested with a real key; mock router used until `GOOGLE_MAPS_API_KEY` is set |
+| Places near your stops (trip page) | ✅ Done: verified partners first (best rated, free on your dates), Google Maps places (Places API New) fill the gaps and are never shown as verified |
+| Place details panel | ✅ Done: photos, contact, rooms/services with prices for your dates, booking request, reviews; Google places show Google rating, hours and a "not checked" note |
+| Traveller reviews of partners | ✅ Done: one per accepted booking once it has started; average shown everywhere and used in partner ranking |
+| Trip cost with partner prices | ✅ Done: the plan's cost card uses partner prices where a partner was picked and marks each line "partner price" or "estimate" |
 | News API | ⛔ Not started |
 | Partner site (`/partners`, `/partners/login`, join steps, dashboard) | ✅ Done: dedicated partner login, "For Travellers" switch, sliding active-section nav underline, mobile menu, 6-step sign-up, bookings, services, photos, blocked dates |
-| Partners in AI trip plans | ✅ Done: matched by place, dates, group size and budget; shown as lines in the day plan and used by YATHRA AI chat |
-| Partner booking requests from travellers | 🟡 API only (`/api/bookings`): the traveller pages have no booking button or "my bookings" yet |
+| Partners in AI trip plans | ✅ Done: matched by place, dates, group size, budget and rating; shown as cards under the plan, as lines in the day plan, and used by YATHRA AI chat |
+| Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
-| Tests | 🟡 Partner matching, bookings, role separation & legacy migration (`backend/tests/`); the rest is manual |
+| Tests | 🟡 Partner matching, bookings, reviews, nearby places, role separation & legacy migration (`backend/tests/`); the rest is manual |
 | Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
 **Suggested next steps (phase 2):** add real Gemini and Google Maps keys and test them, save
@@ -122,12 +126,39 @@ distances and costs, with errors passing from one agent to the next.
 
 1. **Filter:** approved and not paused, within 25 km of a stop (or the stop is in its service areas),
    free on those dates (`app/availability.py`), and large enough for the group.
-2. **Score:** price against the budget 40, distance 25, shared interests 20, complete listing 15.
+2. **Score:** price against the budget 35, traveller rating 20, distance 20, shared interests 15,
+   complete listing 10. The rating is a Bayesian average (`app/reviews.py`: every business starts as
+   3 reviews of 4.0 stars), so one 5-star review cannot beat forty 4.8-star ones, and a new business
+   is not buried.
 3. **Fit the budget:** picks are kept only while the total stays inside the trip budget.
 
 `plan_trip` returns the picks in `partners: {picks, budget}` and adds a line for each to the day plan.
-The main `budget` is still the average-based estimate. YATHRA AI chat uses the same code through its
-`find_partners` tool.
+The main `budget` is still the average-based estimate; the trip page shows `partners.budget` (the same
+total with partner prices) when there are picks. YATHRA AI chat uses the same code through its
+`find_partners` tool, which now also returns each partner's rating.
+
+### Places near your stops (implemented 2026-12-26)
+
+`GET /api/trips/{id}/nearby` (`backend/app/planner/places.py`) lists up to 6 places per stop in three
+groups: Stay, Eat, Do (vehicle hire is left out: the plan picks one for the whole trip).
+
+1. **Verified partners first:** approved, active, near the stop. Sorted by the Bayesian rating, then by
+   being free on the days the saved plan spends there, then by distance. Each shows "from" price and
+   whether it is free on those dates (only known once a plan is saved).
+2. **Google Maps fills the gap:** when a group has fewer than 6 partners, the best-rated Google places
+   within 12 km are added (`planner/google_places.py`, Places API New: Nearby Search, rank by
+   popularity, re-sorted by a Bayesian rating with a 50-review prior). A Google place within 150 m of a
+   partner, or with the same name, is dropped as a duplicate. They are labelled "Google Maps", never
+   "verified", and have no YATHRA price or booking.
+3. **Details:** `GET /api/places/partners/{id}?start&end&guests` gives services with a price and
+   availability for those dates, reviews and the traveller's own bookings there.
+   `GET /api/places/google/{place_id}` gives Google's rating, phone, website and hours.
+4. **Photos:** Google photo URLs need the API key, so the browser gets `/api/places/photo?ref&sig`
+   (signed with `JWT_SECRET_KEY`), and the server redirects to Google's key-free photo address.
+
+Google results are cached in memory for 30 minutes (never in the database), per destination and group,
+so repeat visits do not pay for the same search again. Without `GOOGLE_MAPS_API_KEY`, or when Google
+fails, only partners are shown.
 
 ## 2. Tech stack
 
@@ -366,6 +397,12 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | POST | `/api/partners/bookings/{id}/reply` | Bearer | accept or decline, with an optional message | booking; `409` if the dates are full |
 | GET / POST | `/api/bookings` | Bearer | booking request (POST) | the traveller's bookings / `201` booking |
 | POST | `/api/bookings/{id}/cancel` | Bearer | | booking |
+| PUT | `/api/bookings/{id}/review` | Bearer (traveller) | `{rating 1–5, comment}` | booking with `review_rating`; `409` until the booking is accepted and has started. Saying it again updates the review |
+| GET | `/api/trips/{id}/nearby` | Bearer (traveller) | | `{stops[{slug, name, dates, groups{stay, food, experience}}], google: on/off/error, has_dates}` |
+| GET | `/api/places/partners/{id}` | Bearer | optional `?start&end&guests` | partner details, services with a `quote` for those dates, `rating`, `reviews[]`, `my_bookings[]`; `404` if paused or not approved (the owner may still preview) |
+| GET | `/api/places/google/{place_id}` | Bearer | | Google place details; `404` without a Maps key, `502` if Google fails |
+| GET | `/api/places/photo` | none (signed) | `?ref&sig` | `302` to the Google photo; `404` if the signature is wrong |
+| GET | `/api/partners/businesses/{id}/reviews` | Bearer (partner) | | reviews of the partner's business, newest first |
 
 - `user` = `{id, full_name, email, created_at}`
 - Trip body: `{title, start_city, destinations[] (ordered slugs, 1–12), start_date, end_date, travelers (1–50),
@@ -385,6 +422,8 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
   `partner_blocks` (→services; closed days), `partner_bookings` (→businesses, services, users, trips;
   pending | accepted | declined | cancelled) and `partner_recommendations` (which trips a service was
   put in). All new tables, so `create_all` adds them without a migration.
+- `partner_reviews(id, business_id→businesses, traveller_id→users, booking_id UNIQUE→bookings, rating 1–5,
+  comment, created_at, updated_at)`: one review per booking, so only real customers rate, once each.
 
 ---
 
@@ -510,7 +549,14 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 - New partner businesses go live without review until there is an admin page.
 - A login lasts 60 minutes and an expired token is not handled mid-session: requests fail until the
   user logs in again.
-- The plan's main budget uses averages even when partners with real prices were picked.
+- The trip page shows the cost with partner prices, but the LLM writes its tips before partners are
+  matched, so a tip may still quote the average-based estimate (for example "205,330 exceeds your budget"
+  while the cost card says 180,300).
+- On the current Google key, the Places API returns no photos (the `photos` field is empty even in
+  Place Details), so Google places show a category icon instead. The photo code works as soon as
+  Google sends photos. Each Google photo shown costs a Place Photos call.
+- Check Google's Maps Platform terms before production: Google results are kept in memory for
+  30 minutes, and Google cards must keep the "Google Maps" label.
 - Partners are matched around stops only, not along the road between them, and only near the 16
   destinations in `catalog.py`.
 - Partner photos are on the local disk, and photos uploaded but never saved are not cleaned up.
@@ -542,6 +588,25 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-26: Places near your stops, place details, reviews and partner prices on the trip page
+- **Backend:** `partner_reviews` table and `app/reviews.py` (Bayesian rating); rating added to partner
+  ranking (`planner/partners.py`) and to YATHRA AI's `find_partners`; `planner/places.py` (nearby list,
+  partners first then Google); `planner/google_places.py` (Places API New, signed photo redirect,
+  30-minute memory cache); `routers/explore.py` (place details, Google details, photo);
+  `GET /api/trips/{id}/nearby`; `PUT /api/bookings/{id}/review`; partner `rating` and reviews endpoint.
+- **Frontend:** `components/places/` (NearbyPlaces, PlaceCard, PlaceDrawer, PartnerPlace, ReviewForm,
+  Stars, PlaceBits), `lib/places.js`; trip page shows the cost with partner prices and the partners in
+  the plan; new `/dashboard/bookings` page and "Bookings" in the menu; "Guest reviews" card on the
+  partner overview.
+- **Seed:** `seed_demo_partners.py` adds 4 demo guests ("… Demo") with 8 past stays and reviews, plus one
+  unrated past stay for `traveller@example.com`. It also runs on a database seeded earlier.
+- **Verified:** 29 backend unit tests (14 new); an API run-through on the local PostgreSQL with the live
+  Google key (trip Colombo → Kandy → Ella: plan 205,330 → 180,300 with partner prices, Google fills
+  Kandy, Google details load); screenshots in headless Edge of the plan, nearby list, both detail panels,
+  bookings, phone width and the partner overview, with no page errors. `oxlint` and `vite build` clean.
+  **Not tested:** sending a booking request and posting a review through the browser (both are covered
+  by unit tests and the API).
 
 ### 2026-12-23: Demo partner seeded on the local PostgreSQL database
 - Pulled the partner portal (PR #1), installed the new packages (`python-multipart`, `pillow`) and ran

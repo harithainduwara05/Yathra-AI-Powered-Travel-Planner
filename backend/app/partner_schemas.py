@@ -104,6 +104,11 @@ class ServiceOut(ServiceIn):
     recommended: int = 0  # trips whose current plan uses this service
 
 
+class RatingOut(BaseModel):
+    average: float
+    count: int
+
+
 class NearestPlace(BaseModel):
     slug: str
     name: str
@@ -117,6 +122,7 @@ class BusinessOut(BusinessIn):
     status: str
     created_at: datetime
     nearest: NearestPlace
+    rating: RatingOut | None = None  # None until the first review
     services: list[ServiceOut] = Field(default_factory=list)
 
 
@@ -156,6 +162,23 @@ class PartnerBookingOut(BookingOut):
 
 class TravellerBookingOut(BookingOut):
     business_name: str
+    reviewable: bool = False  # accepted and started, so the traveller may rate it
+    review_rating: int | None = None
+    review_comment: str = ""
+
+
+class ReviewIn(_Trimmed):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=1000)
+
+
+class ReviewOut(BaseModel):
+    id: int
+    rating: int
+    comment: str
+    author: str
+    created_at: str | None
+    service_name: str | None = None
 
 
 class BookingReply(_Trimmed):

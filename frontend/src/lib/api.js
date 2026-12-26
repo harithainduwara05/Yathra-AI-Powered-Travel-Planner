@@ -14,8 +14,8 @@ export const tokenStore = {
   },
 }
 
-/** Full address of a photo stored by the backend ('/uploads/…'). */
-export const mediaUrl = (path) => (path?.startsWith('/uploads/') ? `${API_URL}${path}` : path)
+/** Full address of a photo served by the backend: a partner upload ('/uploads/…') or a Google photo ('/api/places/photo…'). */
+export const mediaUrl = (path) => (path?.startsWith('/uploads/') || path?.startsWith('/api/') ? `${API_URL}${path}` : path)
 
 async function request(path, { method = 'GET', body, auth = false } = {}) {
   const isForm = body instanceof FormData // the browser sets the content type of file uploads itself
@@ -65,6 +65,21 @@ export const api = {
   deleteTrip: (id) => request(`/api/trips/${id}`, { method: 'DELETE', auth: true }),
   planTrip: (id, options = {}) => request(`/api/trips/${id}/plan`, { method: 'POST', body: options, auth: true }),
   savedPlan: (id) => request(`/api/trips/${id}/plan`, { auth: true }),
+  nearbyPlaces: (id) => request(`/api/trips/${id}/nearby`, { auth: true }),
+
+  partnerPlace: (businessId, { start, end, guests } = {}) => {
+    const q = new URLSearchParams()
+    if (start) q.set('start', start)
+    if (end) q.set('end', end)
+    if (guests) q.set('guests', guests)
+    return request(`/api/places/partners/${businessId}${q.size ? `?${q}` : ''}`, { auth: true })
+  },
+  googlePlace: (placeId) => request(`/api/places/google/${encodeURIComponent(placeId)}`, { auth: true }),
+
+  myBookings: () => request('/api/bookings', { auth: true }),
+  requestBooking: (payload) => request('/api/bookings', { method: 'POST', body: payload, auth: true }),
+  cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: 'POST', auth: true }),
+  reviewBooking: (id, payload) => request(`/api/bookings/${id}/review`, { method: 'PUT', body: payload, auth: true }),
 
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
 
@@ -78,6 +93,7 @@ export const api = {
   unblockDates: (id) => request(`/api/partners/blocks/${id}`, { method: 'DELETE', auth: true }),
   partnerBookings: (businessId) => request(`/api/partners/businesses/${businessId}/bookings`, { auth: true }),
   replyBooking: (id, payload) => request(`/api/partners/bookings/${id}/reply`, { method: 'POST', body: payload, auth: true }),
+  partnerReviews: (businessId) => request(`/api/partners/businesses/${businessId}/reviews`, { auth: true }),
   uploadPartnerImage: (file) => {
     const body = new FormData()
     body.append('file', file)
