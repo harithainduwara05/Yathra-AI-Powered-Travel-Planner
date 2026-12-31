@@ -641,6 +641,15 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
 
+### 2026-12-31: Trips cannot be made in the past
+- **Rule** (`app/dates.py`): a trip starts today or later, by the day in Sri Lanka. `POST` and `PUT /api/trips` answer
+  `422`, the form does not offer past days, and YATHRA AI cannot estimate or save such a trip.
+- **Trips that are over** keep their dates, so notes and titles can still be edited. They keep their plan but cannot be
+  planned again (`409`). A trip under way can be made longer.
+- `todayISO()` in the frontend is now the day in Sri Lanka too, not the visitor's own.
+- **Verified:** 68 backend tests (6 new); form and an old trip in headless Chrome; lint and build clean. The new line
+  in the AI prompt was not tried with the real Gemini.
+
 ### 2026-12-31: Login lock, daily chat limit, one-day login that ends with the browser
 - **Login:** 5 wrong passwords lock an account for that address for 15 minutes (20 over all accounts from one address).
   The owner can still log in from elsewhere. **Chat:** 14 messages per user per day; the panel shows how many are left.

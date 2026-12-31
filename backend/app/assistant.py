@@ -26,6 +26,7 @@ from .catalog import (
     DESTINATION_BY_SLUG, DESTINATIONS, INTERESTS, PARTNER_CATEGORIES, TRANSPORT_MODES, TRAVEL_STYLES,
 )
 from .config import get_settings
+from .dates import check_trip_dates, today as sri_lanka_today
 from .models import Trip, User, UserPreferences
 from .planner import budget, geo, partners, weather
 from .planner.service import plan_trip
@@ -182,6 +183,7 @@ def estimate_trip(start_city, destinations, start_date, end_date, travelers, tra
         raise ValueError("end_date is before start_date")
     if (end - start).days > 30:
         raise ValueError("Trips longer than 31 days cannot be estimated here")
+    check_trip_dates(start, end)
     if start_city not in DESTINATION_BY_SLUG:
         raise ValueError(f"start_city must be one of {SLUGS}")
     if vehicle is not None and vehicle not in VEHICLE_SUBTYPES:
@@ -253,6 +255,7 @@ def create_trip(*, user: User, db: Session, actions: list, **args) -> dict:
         data = TripIn(**{k: v for k, v in args.items() if k in TripIn.model_fields})
     except ValidationError as exc:
         return {"error": "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())}
+    check_trip_dates(data.start_date, data.end_date)  # run_tool hands the message to the assistant
     trip = Trip(user_id=user.id, **data.model_dump())
     trip.title = trip.title.strip()
     db.add(trip)
@@ -297,7 +300,7 @@ def run_tool(name: str, args: dict, user: User, db: Session, actions: list) -> d
 # ---------- Prompt ----------
 
 def system_prompt(user: User, prefs: UserPreferences | None, voice: bool) -> str:
-    today = date.today()
+    today = sri_lanka_today()
     prefs_text = (f"home city {prefs.home_city}, interests {prefs.interests}, travel style {prefs.travel_style}, "
                   f"usually {prefs.default_travelers} traveller(s)") if prefs else "not set"
     return f"""You are YATHRA AI, the travel assistant inside the YATHRA app for trips in Sri Lanka.
@@ -326,7 +329,8 @@ Planning a trip (the main job):
 1. Collect what is needed, asking at most two short questions at a time: start city, places (or
    suggest some), dates (start and end), number of travellers, total budget, interests, and how they
    travel (own/rented vehicle, public transport, train, mixed). Use saved preferences as defaults
-   and say so. Convert relative dates ("next Friday", "for 3 days") to exact dates.
+   and say so. Convert relative dates ("next Friday", "for 3 days") to exact dates. A trip cannot start
+   before today: for a date without a year, use the next time it comes.
 2. Call estimate_trip, then give the final overview: recommended route and stop order, distance and
    driving time, day-by-day plan, weather warnings, and a cost breakdown (transport, stay, food,
    activities, total, likely range) compared with their budget. If over budget, suggest a fix.

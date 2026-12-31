@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
+from ..dates import check_trip_dates, today
 from ..models import PartnerRecommendation, Trip, TripPlan, User, UserPreferences
 from ..planner import feasibility, places
 from ..planner.service import plan_trip
@@ -27,6 +28,14 @@ def _own_trip(trip_id: int, user: User, db: Session) -> Trip:
     return trip
 
 
+
+def _check_dates(data: TripIn, trip: Trip | None = None) -> None:
+    try:
+        check_trip_dates(data.start_date, data.end_date, trip and trip.start_date, trip and trip.end_date)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.get("", response_model=list[TripOut])
 def list_trips(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     return db.scalars(select(Trip).where(Trip.user_id == user.id).order_by(Trip.start_date, Trip.id)).all()
@@ -34,6 +43,7 @@ def list_trips(user: User = Depends(require_traveller), db: Session = Depends(ge
 
 @router.post("", response_model=TripOut, status_code=status.HTTP_201_CREATED)
 def create_trip(data: TripIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    _check_dates(data)
     trip = Trip(user_id=user.id, **data.model_dump())
     trip.title = trip.title.strip()
     db.add(trip)
@@ -50,6 +60,7 @@ def get_trip(trip_id: int, user: User = Depends(require_traveller), db: Session 
 @router.put("/{trip_id}", response_model=TripOut)
 def update_trip(trip_id: int, data: TripIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     trip = _own_trip(trip_id, user, db)
+    _check_dates(data, trip)
     new = data.model_dump()
     # A saved plan no longer fits once the route, dates, group, budget or interests change
     if any(getattr(trip, f) != new[f] for f in PLAN_FIELDS):
@@ -80,6 +91,8 @@ def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(
     its key is missing or it fails, and the response's `sources` says which one was used.
     """
     trip = _own_trip(trip_id, user, db)
+    if trip.end_date < today():
+        raise HTTPException(status.HTTP_409_CONFLICT, "This trip is over, so it cannot be planned again.")
     options = options or PlanOptions()
     prefs = db.get(UserPreferences, user.id)
     style = options.travel_style or (prefs.travel_style if prefs else "comfort")

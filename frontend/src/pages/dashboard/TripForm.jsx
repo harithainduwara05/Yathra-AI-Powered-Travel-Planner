@@ -70,6 +70,7 @@ export default function TripForm() {
       notes: '',
     }
   })
+  const [saved, setSaved] = useState(null) // the dates the trip had when editing began
   const [loaded, setLoaded] = useState(!editing)
   const [loadError, setLoadError] = useState('')
   const [step, setStep] = useState(0)
@@ -82,6 +83,7 @@ export default function TripForm() {
       .trip(id)
       .then((t) => {
         setForm({ ...t, notes: t.notes ?? '' })
+        setSaved(t)
         setLoaded(true)
       })
       .catch((err) => setLoadError(err.message))
@@ -101,11 +103,17 @@ export default function TripForm() {
   const suggested = days > 0 && form.travelers > 0 ? style.perDay * form.travelers * days : 0
   const names = form.destinations.map((s) => placeBySlug(s)?.name).filter(Boolean)
 
+  // A trip cannot be put in the past, but one that already is may keep its dates (same rule as the backend)
+  const today = todayISO()
+  const gone = (key) => form[key] < today && form[key] !== saved?.[key]
+
   function validate(s) {
     if (s === 0 && form.destinations.length === 0) return 'Choose at least one place to visit.'
     if (s === 1) {
       if (!form.start_date || !form.end_date) return 'Choose your travel dates.'
       if (form.end_date < form.start_date) return 'The end date must be on or after the start date.'
+      if (gone('start_date')) return 'The start date has already passed. Choose today or a later date.'
+      if (gone('end_date')) return 'The end date has already passed. Choose today or a later date.'
       if (days > 61) return 'A trip can be at most 60 days long.'
       const n = Number(form.travelers)
       if (!Number.isInteger(n) || n < 1 || n > 50) return 'Travellers must be between 1 and 50.'
@@ -203,7 +211,7 @@ export default function TripForm() {
 
     // ---- 2. When & who ----
     <div key="when" className="grid gap-5 sm:grid-cols-2">
-      <Input label="Start date" icon={CalendarDays} type="date" name="start_date" value={form.start_date} onChange={onInput} required />
+      <Input label="Start date" icon={CalendarDays} type="date" name="start_date" min={saved?.start_date < today ? saved.start_date : today} value={form.start_date} onChange={onInput} required />
       <Input label="End date" icon={CalendarDays} type="date" name="end_date" min={form.start_date} value={form.end_date} onChange={onInput} required />
       <Input label="Travellers" icon={Users} type="number" name="travelers" min={1} max={50} value={form.travelers} onChange={onInput} required />
       <div>

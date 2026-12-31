@@ -7,7 +7,7 @@ import GlassCard from '../ui/GlassCard'
 import { Spinner } from '../ui/States'
 import Tabs from '../ui/Tabs'
 import { api } from '../../lib/api'
-import { addDays, formatLKR } from '../../lib/travel'
+import { addDays, formatLKR, todayISO } from '../../lib/travel'
 import CostPanel from './plan/CostPanel'
 import DayExplorer from './plan/DayExplorer'
 import Feasibility from './plan/Feasibility'
@@ -120,6 +120,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
     }
   }
 
+  const over = trip.end_date < todayISO() // only the plan it had can be shown
   const best = plan?.routes.find((r) => r.id === plan.recommended_route_id)
   const selectedId = plan?.routes.some((r) => r.id === picked) ? picked : plan?.recommended_route_id
   const picks = plan?.partners?.picks ?? [] // plans saved before the partner site have none
@@ -138,20 +139,22 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
             <p className="mt-1 text-sm text-ink-soft">
               {car.count > 1 ? `${car.count} × ` : ''}{car.label} · leaving at {plan.settings.departure_time}
             </p>
+          ) : over ? (
+            <p className="mt-1 text-sm text-ink-soft">{restoring ? '' : 'This trip is over and no plan was made for it.'}</p>
           ) : (
             <p className="mt-1 max-w-xl text-sm text-ink-soft">
               YATHRA finds the best road for your stops, checks the weather on your dates and works out the cost, using partner prices wherever it can.
             </p>
           )}
         </div>
-        {plan && (
+        {plan && !over && (
           <Button size="sm" variant="outline" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
             <SlidersHorizontal className="h-4 w-4" />Change
           </Button>
         )}
       </div>
 
-      {(!plan || settingsOpen) && !restoring && (
+      {(!plan || settingsOpen) && !restoring && !over && (
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
           <Select label="Vehicle" options={VEHICLES} value={vehicle} onChange={(e) => setVehicle(e.target.value)} />
           <label className="block">
@@ -172,7 +175,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
 
       {plan && (
         <div aria-busy={loading} className={`mt-5 flex flex-col gap-4 transition ${loading ? 'pointer-events-none opacity-50' : ''}`}>
-          <Feasibility check={plan.feasibility} trip={trip} busy={loading} onFix={generate} />
+          {!over && <Feasibility check={plan.feasibility} trip={trip} busy={loading} onFix={generate} />}
           {plan.warnings.map((w) => (
             <p key={w} className="flex gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-sm text-amber-800">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />{w}

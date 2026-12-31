@@ -13,9 +13,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
+from .dates import today
 from .models import ChatUsage, LoginAttempt
 
-SRI_LANKA = timezone(timedelta(hours=5, minutes=30))
 # People can share an address (a home, a campus), so it gets more tries than one account does
 ATTEMPTS_PER_IP = 4
 
@@ -61,12 +61,7 @@ def login_succeeded(db: Session, email: str, ip: str) -> None:
     db.commit()
 
 
-# ---------- Chat ----------
-
-def today() -> date:
-    """The day in Sri Lanka: the messages start again at midnight there."""
-    return datetime.now(SRI_LANKA).date()
-
+# ---------- Chat (the messages start again at midnight in Sri Lanka) ----------
 
 def chat_usage(db: Session, user_id: int) -> dict:
     limit = get_settings().chat_daily_limit

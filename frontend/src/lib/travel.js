@@ -46,10 +46,8 @@ export const labelOf = (list, value) => list.find((x) => x.value === value)?.lab
 
 // ---- Dates (trip dates are plain 'YYYY-MM-DD' strings) ----
 
-export function todayISO() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+/** Today in Sri Lanka, where the trips are (the backend uses the same day). */
+export const todayISO = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10)
 
 const toUTC = (iso) => {
   const [y, m, d] = iso.split('-').map(Number)
