@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..models import PartnerRecommendation, Trip, TripPlan, User, UserPreferences
-from ..planner import places
+from ..planner import feasibility, places
 from ..planner.service import plan_trip
 from ..schemas import PlanOptions, TripIn, TripOut
 from ..security import require_traveller
@@ -110,7 +110,12 @@ def saved_plan(trip_id: int, user: User = Depends(require_traveller), db: Sessio
     saved = db.get(TripPlan, trip.id)
     if saved is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No plan yet")
-    return {**saved.plan, "options": saved.options}
+    result = {**saved.plan, "options": saved.options}
+    if "feasibility" not in result:  # saved before this check existed
+        route = next(r for r in result["routes"] if r["id"] == result["recommended_route_id"])
+        result["feasibility"] = feasibility.assess(trip.start_city, route["order"], route["legs"],
+                                                   result["settings"]["trip_days"])
+    return result
 
 
 @router.get("/{trip_id}/nearby")

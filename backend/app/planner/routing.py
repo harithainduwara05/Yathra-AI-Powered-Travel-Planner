@@ -86,8 +86,18 @@ def traffic_level(ratio: float) -> str:
 
 # ---------- Mock router ----------
 
-def _mock_leg(a: str, b: str, avoid_expressways: bool) -> dict:
-    terrain = geo.TERRAIN[b] if geo.TERRAIN[b] == "Hill_Country" else geo.TERRAIN[a] if geo.TERRAIN[a] == "Hill_Country" else geo.TERRAIN[b]
+def leg_terrain(a: str, b: str) -> str:
+    """The road between two places, the same in both directions: hills if either end is in the hills, and
+    city streets only when both ends are cities (the way out of Colombo is mostly open road)."""
+    ends = sorted((geo.TERRAIN[a], geo.TERRAIN[b]))
+    if "Hill_Country" in ends:
+        return "Hill_Country"
+    open_road = [t for t in ends if t != "Flat_Urban"]
+    return max(open_road, key=lambda t: (geo.SPEED_KMH[t], t)) if open_road else "Flat_Urban"
+
+
+def mock_leg(a: str, b: str, avoid_expressways: bool) -> dict:
+    terrain = leg_terrain(a, b)
     km = geo.haversine_km(a, b) * geo.ROAD_FACTOR[terrain]
     exp = 0.0 if avoid_expressways else geo.expressway_km(a, b, km)
     if avoid_expressways and geo.expressway_km(a, b, km):
@@ -107,7 +117,7 @@ def _mock_traffic(path: list[str], total_km: float, departure: datetime, peak_se
 
 def mock_route(start: str, order: list[str], avoid_expressways: bool, departure: datetime, peak_season: bool) -> dict:
     path = [start, *order, start]
-    legs = [_mock_leg(a, b, avoid_expressways) for a, b in zip(path, path[1:])]
+    legs = [mock_leg(a, b, avoid_expressways) for a, b in zip(path, path[1:])]
     traffic = _mock_traffic(path, sum(l["distance_km"] for l in legs), departure, peak_season)
     slow = {"Heavy": 1.3, "Moderate": 1.1, "Low": 1.0}[traffic]
     for leg in legs:

@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta, timezone
 
 from .. import news
 from ..config import get_settings
-from . import ai, budget, geo, partners, routing, weather
+from . import ai, budget, feasibility, geo, partners, routing, weather
 
 COLOMBO_TZ = timezone(timedelta(hours=5, minutes=30))
 RISK_POINTS = {"low": 0, "medium": 1, "high": 2}
@@ -24,13 +24,10 @@ SCORE_PER_RISK_POINT = 4000
 
 def day_plan(route: dict, start_slug: str, weather_by_slug: dict, start_date, trip_days: int) -> list[dict]:
     """Spread the route's stops over the trip days and attach drives and weather to each day."""
-    order, n = route["order"], len(route["order"])
     legs = {(l["from"], l["to"]): l for l in route["legs"]}
     here, days = start_slug, []
-    for i in range(trip_days):
-        a = i * n // trip_days
-        b = max((i + 1) * n // trip_days, a + 1)
-        stops = order[a:min(b, n)] or [order[-1]]
+    hours = {k: l["drive_hours"] for k, l in legs.items()}
+    for i, stops in enumerate(feasibility.stops_per_day(start_slug, route["order"], hours, trip_days)):
         date = (start_date + timedelta(days=i)).isoformat()
         drives = []
         for s in stops:
@@ -105,6 +102,7 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
         r["days"] = day_plan(r, trip.start_city, weather_by_slug, trip.start_date, trip_days)
         # Rain only matters on sightseeing days at outdoor-heavy stops; count it per day
         r["weather_risk"] = sum(RISK_POINTS[d["risk"]] for d in r["days"])
+        r["feasibility"] = feasibility.assess(trip.start_city, r["order"], r["legs"], trip_days)
         r["score"] = round(r["transport_cost"]["estimate"] + r["drive_hours"] * SCORE_PER_DRIVE_HOUR
                            + r["weather_risk"] * SCORE_PER_RISK_POINT)
     warnings.extend(sorted(notes))
@@ -123,6 +121,7 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
             "distance_km": r["distance_km"], "expressway_km": r["expressway_km"], "drive_hours": r["drive_hours"],
             "traffic_level": r["traffic_level"], "transport_cost": r["transport_cost"],
             "weather_risk": r["weather_risk"], "score": r["score"], "total_cost": totals(r),
+            "feasibility": {k: r["feasibility"][k] for k in ("level", "message", "fixes")},
         } for r in routes],
         "day_plan": {r["id"]: r["days"] for r in routes},
         "budget": {"user_budget": trip.budget_lkr or None, "other_costs": extras},
@@ -184,6 +183,7 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
         } for r in routes],
         "recommended_route_id": chosen["id"],
         "recommendation_reason": result["reason"],
+        "feasibility": chosen["feasibility"],
         "budget": {
             "transport": chosen["transport_cost"],
             "transport_kind": "public" if public else "vehicle",

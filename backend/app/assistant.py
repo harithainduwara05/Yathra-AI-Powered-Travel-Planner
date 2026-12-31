@@ -200,6 +200,8 @@ def estimate_trip(start_city, destinations, start_date, end_date, travelers, tra
         "routes": [{k: r[k] for k in ("id", "label", "stops", "distance_km", "expressway_km", "drive_hours",
                                       "traffic_level", "weather_risk", "transport_cost")} for r in p["routes"]],
         "recommended_route_id": p["recommended_route_id"],
+        # level "impossible": too many hours of driving in a day; offer the fixes
+        "feasibility": {k: p["feasibility"][k] for k in ("level", "message", "fixes")},
         "budget_lkr": p["budget"],
         "cost_note": "Transport comes from YATHRA's trained cost model; stay, food and activities are per-style "
                      "averages. All amounts are LKR for the whole group.",
@@ -328,6 +330,8 @@ Planning a trip (the main job):
 2. Call estimate_trip, then give the final overview: recommended route and stop order, distance and
    driving time, day-by-day plan, weather warnings, and a cost breakdown (transport, stay, food,
    activities, total, likely range) compared with their budget. If over budget, suggest a fix.
+   If feasibility.level is "impossible", say first that the trip cannot be driven in those days and offer
+   feasibility.fixes (a number of days, and places to leave out); do not present it as a good plan.
 3. Answer side questions at any point, then come back to the plan.
 4. Ask whether to save it to their trip list. Call create_trip ONLY after a clear yes. Use a short
    title; budget_lkr is the budget the user gave (not the estimate); put the agreed route
