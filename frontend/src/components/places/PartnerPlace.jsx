@@ -150,7 +150,7 @@ function ServiceItem({ service: s, place, tripId, canBook, onBooked }) {
           {q.available ? (
             <p className="flex items-center gap-1.5 text-sm font-bold text-brand-700"><CircleCheck className="h-4 w-4" />{quoteText(q, s.unit)}</p>
           ) : (
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-rose-600"><CircleX className="h-4 w-4" />Not free on these dates</p>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-rose-600"><CircleX className="h-4 w-4 shrink-0" />{q.closed ? `Closed on ${formatDate(q.start_date, { weekday: 'long' })}s. Try another day.` : 'Not free on these dates'}</p>
           )}
           {canBook && q.available && !booking && !sent && (
             <Button size="sm" onClick={() => setBooking(true)}>Request booking</Button>

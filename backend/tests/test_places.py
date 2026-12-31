@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app import reviews  # noqa: E402
 from app.database import Base  # noqa: E402
 from app.models import PartnerBooking, PartnerBusiness, PartnerService, User  # noqa: E402
-from app.partner_schemas import ReviewIn  # noqa: E402
+from app.partner_schemas import BookingIn, ReviewIn  # noqa: E402
 from app.planner import google_places, places  # noqa: E402
 from app.planner.partners import match  # noqa: E402
 from app.routers import bookings, explore  # noqa: E402
@@ -187,6 +187,26 @@ class PlacesTests(unittest.TestCase):
         q = out["services"][0]["quote"]
         self.assertEqual((q["total_lkr"], q["available"]), (16_000, True))
         self.assertTrue(out["verified"])
+
+    def ask(self, service, start, end=None):
+        data = BookingIn(service_id=service.id, start_date=start, end_date=end, guests=2, phone="0771234567")
+        return bookings.request_booking(data, user=self.traveller, db=self.db)
+
+    def test_closed_days_cannot_be_booked(self):
+        closed = {"closed_days": [START.weekday()]}
+        for category, unit in (("restaurant", "person"), ("guide", "group"), ("vehicle", "day")):
+            b, s = self.business(category, category, unit, **closed)
+            with self.subTest(category), self.assertRaises(HTTPException) as err:
+                self.ask(s, START)
+            self.assertEqual(err.exception.status_code, 409)
+            self.assertIn(f"closed on {START:%A}s", err.exception.detail)
+            self.assertEqual(self.ask(s, START + timedelta(days=1)).status, "pending")
+            quote = explore.partner_place(b.id, start=START, end=None, guests=2, user=self.traveller, db=self.db)["services"][0]["quote"]
+            self.assertEqual((quote["closed"], quote["available"]), (True, False))
+
+    def test_places_to_stay_ignore_closed_days(self):
+        _, s = self.business("Ella Inn", closed_days=[START.weekday()])
+        self.assertEqual(self.ask(s, START, START + timedelta(days=1)).status, "pending")
 
     def test_hidden_businesses_are_not_shown(self):
         b, _ = self.business("Paused Stay", active=False)

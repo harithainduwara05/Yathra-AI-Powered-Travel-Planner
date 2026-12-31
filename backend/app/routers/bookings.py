@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import reviews
-from ..availability import Availability, price, units_needed
+from ..availability import Availability, open_on, price, units_needed
 from ..database import get_db
 from ..models import PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, Trip, User
 from ..partner_schemas import BookingIn, ReviewIn, TravellerBookingOut
@@ -59,6 +59,9 @@ def request_booking(data: BookingIn, user: User = Depends(require_traveller), db
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The end date must be after the start date")
     if (end - data.start_date).days > 60:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A booking can be at most 60 days long")
+    if not open_on(business, data.start_date):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"{business.name} is closed on {data.start_date:%A}s. Please choose another day.")
     if not Availability(db, [service.id], data.start_date, end).fits(service, data.start_date, end, data.guests):
         raise HTTPException(status.HTTP_409_CONFLICT, "Not enough places on those dates")
 

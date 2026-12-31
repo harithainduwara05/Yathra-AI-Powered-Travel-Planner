@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import PartnerBlock, PartnerBooking, PartnerService
+from .models import PartnerBlock, PartnerBooking, PartnerBusiness, PartnerService
 
 
 def occupied_days(unit: str, start: date, end: date) -> list[date]:
@@ -19,6 +19,11 @@ def occupied_days(unit: str, start: date, end: date) -> list[date]:
     else:
         n = 1
     return [start + timedelta(days=i) for i in range(n)]
+
+
+def open_on(business: PartnerBusiness, day: date) -> bool:
+    """Whether a visit, meal or vehicle hire can start on this day. Places to stay take guests every day."""
+    return business.category == "accommodation" or day.weekday() not in (business.closed_days or [])
 
 
 def units_needed(service: PartnerService, guests: int) -> int:

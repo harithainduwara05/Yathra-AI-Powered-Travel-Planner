@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import reviews
-from ..availability import Availability, price, units_needed
+from ..availability import Availability, open_on, price, units_needed
 from ..catalog import DESTINATIONS, PARTNER_CATEGORIES
 from ..models import PartnerBusiness, PartnerService
 from . import budget, geo
@@ -62,10 +62,6 @@ def _pick(group, s, b, slug, cost, replaces, score, km, travelers, start, end, d
         "phone": b.phone, "whatsapp": b.whatsapp, "features": s.features, "interests": s.interests,
         "image": (s.images or b.images or [None])[0], "rating": rating,
     }
-
-
-def _open_on(b: PartnerBusiness, day) -> bool:
-    return b.category == "accommodation" or day.weekday() not in (b.closed_days or [])
 
 
 def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict, transport: dict,
@@ -130,7 +126,7 @@ def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict,
                 km = _distance(b, slug)
                 if km is None or (group == "experience" and interests and s.interests and not interests & set(s.interests)):
                     continue
-                day = next((d["day"] for d in here if _open_on(b, date_of[d["day"]])
+                day = next((d["day"] for d in here if open_on(b, date_of[d["day"]])
                             and free.fits(s, date_of[d["day"]], date_of[d["day"]], group_size)), None)
                 if day is None:
                     continue
@@ -147,7 +143,7 @@ def match(db: Session, trip, days: list[dict], distance_km: float, extras: dict,
         found = []
         for s, b in by_group["vehicle"]:
             km = _distance(b, trip.start_city)
-            if km is None or not free.fits(s, trip.start_date, trip.end_date, group_size):
+            if km is None or not open_on(b, trip.start_date) or not free.fits(s, trip.start_date, trip.end_date, group_size):
                 continue
             n = units_needed(s, group_size)
             fuel = 0 if "fuel_included" in s.features else distance_km / HIRED_KM_PER_L * budget.fuel_price("Petrol_92")[0] * n
@@ -245,7 +241,7 @@ def search(db: Session, slug: str, category: str | None, start, end, guests: int
         last = start if one_day else end
         if (s.unit == "night" and end <= start) or not free.fits(s, start, last, guests):
             continue
-        if one_day and not _open_on(b, start):
+        if not open_on(b, start):
             continue
         if max_price and s.price_lkr > max_price:
             continue

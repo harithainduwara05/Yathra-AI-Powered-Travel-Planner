@@ -109,6 +109,11 @@ class PartnerTests(unittest.TestCase):
         self.add("restaurant", "person", 900, capacity=40, business={"closed_days": [0]})  # closed on Monday
         self.assertEqual(self.groups(self.plan())["food"]["days"], [2])
 
+    def test_vehicle_hire_cannot_start_on_a_closed_day(self):
+        self.add("vehicle", "day", 10_000, capacity=4, at=COLOMBO, business={"closed_days": [0]})
+        self.assertNotIn("vehicle", self.groups(self.plan()))  # the trip starts on a Monday
+        self.assertEqual(search(self.db, "colombo", "vehicle", START, START + timedelta(days=2), 2, None), [])
+
     def test_guides_must_match_interests_and_may_serve_far_places(self):
         self.add("guide", "group", 6_000, capacity=6, interests=["history"])
         self.assertNotIn("experience", self.groups(self.plan()))

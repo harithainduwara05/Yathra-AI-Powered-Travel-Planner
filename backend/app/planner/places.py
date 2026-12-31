@@ -18,11 +18,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import reviews
-from ..availability import Availability, price, units_needed
+from ..availability import Availability, open_on, price, units_needed
 from ..catalog import PARTNER_CATEGORIES
 from ..models import PartnerBusiness, PartnerService
 from . import geo, google_places
-from .partners import MATCH_RADIUS_KM, _distance, _open_on
+from .partners import MATCH_RADIUS_KM, _distance
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ def _available(services, b, group, dates, free, guests) -> bool | None:
             return None
         start, end = dates["nights"]
         return any(free.fits(s, start, end, guests) for s in services)
-    return any(_open_on(b, d) and free.fits(s, d, d, guests) for s in services for d in dates["days"])
+    return any(open_on(b, d) and free.fits(s, d, d, guests) for s in services for d in dates["days"])
 
 
 def _verified(b: PartnerBusiness, services: list[PartnerService], group: str, slug: str, km: float,
@@ -181,8 +181,9 @@ def quote(service: PartnerService, b: PartnerBusiness, start: date, end: date, g
         end = start
     elif service.unit == "night" and end <= start:
         end = start + timedelta(days=1)
-    ok = free.fits(service, start, end, guests) and (service.unit not in ("person", "group") or _open_on(b, start))
+    closed = not open_on(b, start)
     return {
         "start_date": start.isoformat(), "end_date": end.isoformat(), "guests": guests,
-        "units": units_needed(service, guests), "total_lkr": price(service, start, end, guests), "available": ok,
+        "units": units_needed(service, guests), "total_lkr": price(service, start, end, guests), "closed": closed,
+        "available": not closed and free.fits(service, start, end, guests),
     }
