@@ -11,6 +11,7 @@ export function PartnerProvider({ children }) {
   const [selectedId, setSelectedId] = useState(() => Number(sessionStorage.getItem('partner_business')) || null)
   const [inbox, setInbox] = useState({ id: null, bookings: undefined })
   const [error, setError] = useState('')
+  const [errorStatus, setErrorStatus] = useState()
 
   const reload = useCallback(async () => {
     setError('')
@@ -20,6 +21,7 @@ export function PartnerProvider({ children }) {
       setDestinations(places)
     } catch (err) {
       setError(err.message)
+      setErrorStatus(err.status)
     }
   }, [])
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -53,11 +55,11 @@ export function PartnerProvider({ children }) {
   const value = useMemo(() => {
     const current = inbox.id === id ? inbox : {} // never show another business's bookings while switching
     return {
-      businesses, business, destinations, error, reload, select, reply,
+      businesses, business, destinations, error, errorStatus, reload, select, reply,
       bookings: current.bookings, bookingsError: current.error ?? '',
       waiting: (current.bookings ?? []).filter((b) => b.status === 'pending').length,
     }
-  }, [businesses, business, destinations, error, reload, select, reply, inbox, id])
+  }, [businesses, business, destinations, error, errorStatus, reload, select, reply, inbox, id])
   return <PartnerContext.Provider value={value}>{children}</PartnerContext.Provider>
 }
 

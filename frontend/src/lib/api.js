@@ -37,7 +37,9 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
       body: isForm ? body : body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the backend running?')
+    const err = new Error('Cannot reach the server. Check your connection and try again.')
+    err.status = 0 // no answer at all
+    throw err
   }
 
   const data = await res.json().catch(() => null)

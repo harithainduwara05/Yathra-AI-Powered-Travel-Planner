@@ -1,8 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import ErrorPage from './errors/ErrorPage'
 
 export default function ProtectedRoute({ children, role }) {
-  const { user, loading, expired } = useAuth()
+  const { user, loading, expired, outage, restore } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -12,6 +13,7 @@ export default function ProtectedRoute({ children, role }) {
       </div>
     )
   }
+  if (!user && outage !== null) return <ErrorPage code={outage} onRetry={restore} />
   const loginPath = role === 'partner' ? '/partners/login' : '/login'
   if (!user) return <Navigate to={loginPath} replace state={{ from: location, expired }} />
   if (role && user.role !== role) {

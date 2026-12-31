@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { isOutage } from '../components/errors/codes'
 import { api, onSessionExpired, tokenStore } from '../lib/api'
 
 const AuthContext = createContext(null)
@@ -8,6 +9,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(() => Boolean(tokenStore.get()))
 
   const [expired, setExpired] = useState(false) // logged out by the server, not by the user
+  const [outage, setOutage] = useState(null) // status when the saved login could not be checked
 
   useEffect(() => {
     onSessionExpired(() => {
@@ -17,15 +19,17 @@ export function AuthProvider({ children }) {
     return () => onSessionExpired(() => {})
   }, [])
 
-  // Restore the session on page load if a token is saved.
-  useEffect(() => {
+  // Restore the session on page load if a token is saved. An expired login is cleared in lib/api.js;
+  // when the server is down it is kept, and ProtectedRoute shows the error page with "Try again".
+  const restore = useCallback(() => {
     if (!tokenStore.get()) return
     api
       .me()
-      .then(setUser)
-      .catch(() => {}) // an expired login is cleared in lib/api.js; if the server is down, keep it for the next try
+      .then((me) => { setUser(me); setOutage(null) })
+      .catch((err) => setOutage(isOutage(err.status) ? err.status : null))
       .finally(() => setLoading(false))
   }, [])
+  useEffect(restore, [restore])
 
   const login = useCallback(async (email, password, remember = true, role = 'traveller') => {
     const { access_token, user } = await api.login({ email, password, role })
@@ -53,7 +57,7 @@ export function AuthProvider({ children }) {
   const isPartner = user?.role === 'partner'
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, expired, isTraveller, isPartner, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, expired, outage, restore, isTraveller, isPartner, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   )

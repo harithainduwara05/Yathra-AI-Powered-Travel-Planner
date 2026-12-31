@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import DashboardLayout from './components/dashboard/DashboardLayout'
+import ErrorBoundary from './components/errors/ErrorBoundary'
+import ErrorPage from './components/errors/ErrorPage'
+import { isOutage } from './components/errors/codes'
 import ProtectedRoute from './components/ProtectedRoute'
 import { Spinner } from './components/ui/States'
 import { AuthProvider } from './context/AuthContext'
 import { LoginIntroProvider } from './context/LoginIntroContext'
-import { ProfileProvider } from './context/ProfileContext'
+import { ProfileProvider, useProfile } from './context/ProfileContext'
 import Bookings from './pages/dashboard/Bookings'
 import Alerts from './pages/dashboard/Alerts'
 import Overview from './pages/dashboard/Overview'
@@ -36,12 +39,24 @@ function ScrollToTop() {
   return null
 }
 
+// When the server is down there is nothing to show on any signed-in page
+function UnlessDown({ children }) {
+  const { error, errorStatus, retry } = useProfile()
+  return error && isOutage(errorStatus) ? <ErrorPage code={errorStatus} onRetry={retry} /> : children
+}
+
+// The error pages by number, for a web server's own error redirects and for checking how they look
+function ErrorByCode() {
+  const { code } = useParams()
+  return <ErrorPage code={/^(0|404|5\d\d)$/.test(code) ? Number(code) : 404} />
+}
+
 // Every signed-in page: requires login, then loads preferences and destinations once
 function SignedIn() {
   return (
     <ProtectedRoute role="traveller">
       <ProfileProvider>
-        <Outlet />
+        <UnlessDown><Outlet /></UnlessDown>
       </ProfileProvider>
     </ProtectedRoute>
   )
@@ -53,6 +68,7 @@ export default function App() {
       <LoginIntroProvider>
         <BrowserRouter>
           <ScrollToTop />
+          <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
@@ -82,8 +98,10 @@ export default function App() {
                 <Route path="business" element={<PartnerBusiness />} />
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="/error/:code" element={<ErrorByCode />} />
+            <Route path="*" element={<ErrorPage code={404} />} />
           </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </LoginIntroProvider>
     </AuthProvider>

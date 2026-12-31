@@ -8,6 +8,7 @@ import PlaceImage from '../../components/dashboard/PlaceImage'
 import TripPlan from '../../components/dashboard/TripPlan'
 import { PhaseBadge } from '../../components/dashboard/TripCard'
 import { useWeather } from '../../components/dashboard/WeatherCard'
+import ErrorPage from '../../components/errors/ErrorPage'
 import TravelAlerts from '../../components/news/TravelAlerts'
 import NearbyPlaces from '../../components/places/NearbyPlaces'
 import PlaceDrawer from '../../components/places/PlaceDrawer'
@@ -62,6 +63,7 @@ export default function TripDetail() {
   const { preferences, placeBySlug } = useProfile()
   const [trip, setTrip] = useState()
   const [error, setError] = useState('')
+  const [missing, setMissing] = useState(false)
   const [actionError, setActionError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -72,9 +74,10 @@ export default function TripDetail() {
   const planned = useCallback((plan) => setPlanKey(plan.generated_at), [])
 
   useEffect(() => {
-    api.trip(id).then(setTrip).catch((err) => setError(err.message))
+    api.trip(id).then(setTrip).catch((err) => { setError(err.message); setMissing(err.status === 404) })
   }, [id])
 
+  if (missing) return <ErrorPage code={404} home="/dashboard" />
   if (error) return <ErrorState message={error} onRetry={() => navigate('/dashboard/trips')} />
   if (!trip) return <Spinner full />
 

@@ -11,7 +11,7 @@ export function ProfileProvider({ children }) {
   const [preferences, setPreferences] = useState(undefined) // undefined = still loading
   const [destinations, setDestinations] = useState([])
   const [error, setError] = useState('')
-
+  const [errorStatus, setErrorStatus] = useState()
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export function ProfileProvider({ children }) {
         setPreferences(profile.preferences)
         setDestinations(dests)
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => { setError(err.message); setErrorStatus(err.status) })
   }, [attempt])
 
   const retry = useCallback(() => {
@@ -37,7 +37,7 @@ export function ProfileProvider({ children }) {
   const placeBySlug = useCallback((slug) => destinations.find((d) => d.slug === slug), [destinations])
 
   return (
-    <ProfileContext.Provider value={{ preferences, destinations, placeBySlug, savePreferences, error, retry }}>
+    <ProfileContext.Provider value={{ preferences, destinations, placeBySlug, savePreferences, error, errorStatus, retry }}>
       {children}
     </ProfileContext.Provider>
   )

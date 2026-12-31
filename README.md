@@ -631,6 +631,24 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
 
+### 2026-12-31: Error pages (404, 500, 502, 503, 504, no connection)
+- **Look:** someone walks home at night in a thunderstorm, under an umbrella, shaking their head at the thought
+  "404 not found" (or the other error). All drawn live in `components/errors/`, no new package: `walker.js` (the
+  walk), `figure.js` (the 3D person in a WebGL2 shader, lit by the lamps and lightning), `world.js` (sky, trees,
+  road, lightning, splashes), `glass.js` (shadow, reflection, rain, drops on the glass), `RainScene.jsx` (runs it).
+- **Pages:** `ErrorPage.jsx`, texts in `codes.js`. Unknown addresses show 404 (they used to open the home page), and so
+  does a trip that does not exist. `ErrorBoundary.jsx` shows 500 when a page crashes. A `5xx` or no answer while
+  loading the login, profile or partner businesses shows its page with "Try again"; other errors stay in place.
+  See any of them at `/error/404`, `/error/502`, `/error/0`...
+- **Good to know:** the first visit prepares the shader for 8 to 16 seconds on Intel HD 620 (under a second later, it is
+  cached), so a still picture (`rain-wide.webp`, `rain-tall.webp`) shows first. Retake those if the scene changes.
+  With "reduce motion" on, or without WebGL2, it stays still. There is no pause button.
+- **Smooth walk:** the standing foot is fixed to the road and the hips follow a smooth wave (they used to jerk at every
+  step). `RainScene.jsx` lowers the sharpness, never the speed, until the graphics chip keeps up; at full load it
+  stalled for 0.2 seconds about once a second, which looked like jumping. The person walks upright (`lean` and `nod` in `pose()`).
+- **Verified:** headless Chrome, desktop and mobile: every error above, "Try again" recovering, crash, reduced motion;
+  a steady 48 frames a second on Intel HD 620 (the most that machine gave an empty page too). Not tried on a real phone, Safari or Firefox.
+
 ### 2026-12-31: Closed days cannot be booked, expired logins are handled
 - **Closed days:** `POST /api/bookings` answers `409` with the weekday when the business is closed. One rule,
   `open_on` in `availability.py`, is now used by bookings, the place panel, the planner and the chat; vehicle hire

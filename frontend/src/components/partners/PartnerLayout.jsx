@@ -4,6 +4,8 @@ import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { PartnerProvider, usePartner } from '../../context/PartnerContext'
 import { categoryOf } from '../../lib/partners'
+import { isOutage } from '../errors/codes'
+import ErrorPage from '../errors/ErrorPage'
 import Logo from '../Logo'
 import { ErrorState, Spinner } from '../ui/States'
 
@@ -65,8 +67,9 @@ function BusinessMenu() {
 }
 
 function Shell() {
-  const { businesses, business, error, reload, waiting } = usePartner()
+  const { businesses, business, error, errorStatus, reload, waiting } = usePartner()
 
+  if (error && !businesses && isOutage(errorStatus)) return <ErrorPage code={errorStatus} onRetry={reload} home="/partners" />
   if (error && !businesses) return <div className="grid min-h-[100svh] place-items-center p-5"><ErrorState message={error} onRetry={reload} /></div>
   if (!businesses) return <Spinner full />
   if (!business) return <Navigate to="/partners/join" replace />
