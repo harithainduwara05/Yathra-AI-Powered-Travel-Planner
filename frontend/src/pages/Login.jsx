@@ -3,7 +3,7 @@ import { ArrowRight, Lock, Mail } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
 import Button from '../components/ui/Button'
-import Input, { Checkbox } from '../components/ui/Input'
+import Input from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
 import { useLoginIntro } from '../context/loginIntro'
 
@@ -12,7 +12,7 @@ export default function Login({ portal = 'traveller' }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isPartnerPortal = portal === 'partner'
-  const [form, setForm] = useState({ email: '', password: '', remember: true })
+  const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,8 +26,8 @@ export default function Login({ portal = 'traveller' }) {
     : location.state?.expired ? 'Your session has expired. Log in again to continue where you were.' : ''
 
   const onChange = (e) => {
-    const { name, value, type, checked } = e.target
-    setForm((f) => ({ ...f, [name]: type === 'checkbox' ? checked : value }))
+    const { name, value } = e.target
+    setForm((f) => ({ ...f, [name]: value }))
   }
 
   async function onSubmit(e) {
@@ -36,7 +36,7 @@ export default function Login({ portal = 'traveller' }) {
     setInfo('')
     setBusy(true)
     try {
-      await login(form.email, form.password, form.remember, portal)
+      await login(form.email, form.password, portal)
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -88,8 +88,7 @@ export default function Login({ portal = 'traveller' }) {
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="current-password" placeholder="Enter your password" required value={form.password} onChange={onChange} />
 
-        <div className="flex items-center justify-between">
-          <Checkbox name="remember" checked={form.remember} onChange={onChange}>Remember me</Checkbox>
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={() => setInfo('Password reset isn’t available yet. Please contact support if you can’t log in.')}

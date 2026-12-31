@@ -31,9 +31,9 @@ export function AuthProvider({ children }) {
   }, [])
   useEffect(restore, [restore])
 
-  const login = useCallback(async (email, password, remember = true, role = 'traveller') => {
+  const login = useCallback(async (email, password, role = 'traveller') => {
     const { access_token, user } = await api.login({ email, password, role })
-    tokenStore.set(access_token, remember)
+    tokenStore.set(access_token)
     setExpired(false)
     setUser(user)
     return user

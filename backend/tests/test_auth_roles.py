@@ -2,6 +2,7 @@
 
 import os
 import unittest
+from types import SimpleNamespace
 
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-key-at-least-32-chars")
@@ -18,6 +19,9 @@ from app.models import User  # noqa: E402
 from app.routers import auth  # noqa: E402
 from app.schemas import UserCreate, UserLogin  # noqa: E402
 from app.security import require_partner, require_traveller  # noqa: E402
+
+
+REQUEST = SimpleNamespace(client=SimpleNamespace(host="1.2.3.4"))
 
 
 class AuthRoleTests(unittest.TestCase):
@@ -57,18 +61,18 @@ class AuthRoleTests(unittest.TestCase):
         )
 
         # Matching role succeeds
-        ok_t = auth.login(UserLogin(email="t@example.com", password="password123", role="traveller"), db=self.db)
+        ok_t = auth.login(request=REQUEST, data=UserLogin(email="t@example.com", password="password123", role="traveller"), db=self.db)
         self.assertEqual(ok_t.user.role, "traveller")
-        ok_p = auth.login(UserLogin(email="p@example.com", password="password123", role="partner"), db=self.db)
+        ok_p = auth.login(request=REQUEST, data=UserLogin(email="p@example.com", password="password123", role="partner"), db=self.db)
         self.assertEqual(ok_p.user.role, "partner")
 
         # Cross-role login raises 403
         with self.assertRaises(HTTPException) as ctx_p:
-            auth.login(UserLogin(email="p@example.com", password="password123", role="traveller"), db=self.db)
+            auth.login(request=REQUEST, data=UserLogin(email="p@example.com", password="password123", role="traveller"), db=self.db)
         self.assertEqual(ctx_p.exception.status_code, 403)
 
         with self.assertRaises(HTTPException) as ctx_t:
-            auth.login(UserLogin(email="t@example.com", password="password123", role="partner"), db=self.db)
+            auth.login(request=REQUEST, data=UserLogin(email="t@example.com", password="password123", role="partner"), db=self.db)
         self.assertEqual(ctx_t.exception.status_code, 403)
 
     def test_role_dependencies(self):

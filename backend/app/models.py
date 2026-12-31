@@ -231,3 +231,24 @@ class NewsItem(Base):
     advice: Mapped[str] = mapped_column(String(300), default="")  # one line for travellers
     classified_by: Mapped[str] = mapped_column(String(10), default="rules")  # gemini | rules
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LoginAttempt(Base):
+    """A login that failed (or is being checked right now). Rows are deleted when they no longer count."""
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    ip: Mapped[str] = mapped_column(String(45), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class ChatUsage(Base):
+    """How many messages a user sent to YATHRA AI on a day (Sri Lanka time)."""
+
+    __tablename__ = "chat_usage"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    messages: Mapped[int] = mapped_column(Integer, default=0)

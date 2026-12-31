@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import limits
 from ..database import get_db
 from ..models import User
 from ..schemas import TokenResponse, UserCreate, UserLogin, UserOut
@@ -24,10 +25,13 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(data: UserLogin, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == data.email.lower()))
+def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
+    email, ip = data.email.lower(), request.client.host if request.client else ""
+    limits.start_login(db, email, ip)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
+    limits.login_succeeded(db, email, ip)
     if data.role is not None and user.role != data.role:
         if data.role == "partner":
             raise HTTPException(

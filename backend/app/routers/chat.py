@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import assistant
+from .. import assistant, limits
 from ..database import get_db
 from ..models import User
 from ..security import require_traveller
@@ -21,8 +21,22 @@ class ChatIn(BaseModel):
 
 @router.post("")
 def chat(data: ChatIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
-    """One turn with YATHRA AI. Returns the reply, the updated history and any actions (trip saved)."""
+    """One turn with YATHRA AI. Returns the reply, the updated history and any actions (trip saved).
+
+    429 when the user has no messages left today."""
+    user_id = user.id
+    day = limits.use_chat_message(db, user_id)
     try:
-        return assistant.chat(user, db, data.history, data.message.strip(), data.voice)
-    except assistant.AssistantUnavailable as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+        result = assistant.chat(user, db, data.history, data.message.strip(), data.voice)
+    except Exception as exc:
+        limits.return_chat_message(db, user_id, day)
+        if isinstance(exc, assistant.AssistantUnavailable):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+        raise
+    return {**result, "usage": limits.chat_usage(db, user_id)}
+
+
+@router.get("/usage")
+def usage(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    """Messages left today; both null when there is no limit."""
+    return limits.chat_usage(db, user.id)

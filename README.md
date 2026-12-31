@@ -271,7 +271,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
         ├── main.jsx
         ├── App.jsx            ← routes and ScrollToTop
         ├── index.css          ← DESIGN SYSTEM: theme tokens, glass classes, auth sizing
-        ├── lib/api.js         ← fetch wrapper, token storage (remember me), all endpoints
+        ├── lib/api.js         ← fetch wrapper, token storage (session cookie), all endpoints
         ├── lib/travel.js      ← labels (interests, styles, transport), date and LKR helpers, trip phase, weather codes
         ├── context/AuthContext.jsx   ← user, login, register, logout, session restore
         ├── lib/partners.js    ← partner categories, units, form checks
@@ -380,10 +380,13 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | `DATABASE_URL` | `postgresql+psycopg://postgres:PASSWORD@localhost:5432/journey_planner` | SQLAlchemy URL (psycopg 3 driver) |
 | `JWT_SECRET_KEY` | long random string | Signs tokens. Changing it logs everyone out |
 | `JWT_ALGORITHM` | `HS256` | |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | One day |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Wrong passwords for one account from one address before it is locked; an address gets 4 times as many over all accounts |
+| `LOGIN_LOCK_MINUTES` | `15` | How long the lock lasts |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list |
 | `GEMINI_API_KEY` | empty | Empty = mock planner |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | |
+| `CHAT_DAILY_LIMIT` | `14` | YATHRA AI messages per user per day (Sri Lanka time); `0` = no limit. Restart the backend after a change |
 | `GOOGLE_MAPS_API_KEY` | empty | Needs the Routes API enabled. Empty = mock router |
 | `BUDGET_MODEL_DIR` | empty | Folder with `features.py` and `artifacts/budget_model.pkl`; empty = `buget _predicter/` |
 | `PARTNER_AUTO_APPROVE` | `true` | `false` leaves new businesses pending; there is no approval page yet |
@@ -404,7 +407,7 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 |---|---|---|---|---|
 | GET | `/api/health` | none | | `{"status":"ok"}` |
 | POST | `/api/auth/register` | none | `{full_name, email, password}` | `201` `{access_token, token_type, user}`; `409` if email exists |
-| POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials |
+| POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
 | GET | `/api/profile` | Bearer | | `{user, preferences}`; `preferences` is `null` until onboarding |
@@ -416,7 +419,8 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | GET / PUT / DELETE | `/api/trips/{id}` | Bearer | trip (PUT) | trip / trip / `204`; `404` if missing **or another user's** |
 | POST | `/api/trips/{id}/plan` | Bearer | optional `{vehicle, departure_time "HH:MM", travel_style}` | `{sources, warnings, settings, routes[], recommended_route_id, recommendation_reason, budget, weather[], itinerary[], tips[]}`; also saved as the trip's plan (replaces the old one); `404` if not the user's trip |
 | GET | `/api/trips/{id}/plan` | Bearer | | the saved plan + `options`; `404` if none yet |
-| POST | `/api/chat` | Bearer | `{message, history[], voice}` (history = the last reply's `history`) | `{reply, history[], actions[]}`; action `trip_created` has `trip_id`. `503` if the LLM is down or has no key |
+| POST | `/api/chat` | Bearer | `{message, history[], voice}` (history = the last reply's `history`) | `{reply, history[], actions[], usage}`; action `trip_created` has `trip_id`. `429` when today's messages are used up; `503` if the LLM is down or has no key (then the message does not count) |
+| GET | `/api/chat/usage` | Bearer | | `{limit, left}` for today; both `null` without a limit |
 | GET | `/api/destinations` | none | | the 16 destinations in `catalog.py` |
 | GET | `/api/weather/{slug}` | none | | `{name, current, daily[7]}` from Open-Meteo; `502` if it is down and nothing is cached |
 | POST | `/api/partners/images` | Bearer | form field with one photo (JPG, PNG or WebP, up to 8 MB) | `201`; the photo is re-encoded and its EXIF data removed |
@@ -484,14 +488,15 @@ python -c "from fastapi.testclient import TestClient; from app.main import app; 
 | `/partners/dashboard` | `partners/PartnerOverview.jsx` | Also `/services`, `/bookings` and `/business`; all share `PartnerLayout` |
 
 Signed-in routes are wrapped in `ProtectedRoute` (logged-out users go to `/login`) and `ProfileProvider`.
-| `*` | | Redirects to `/` |
+| `/error/:code` | | An error page by its number |
+| `*` | | The 404 page |
 
 ### 7.2 Auth flow
 
 - `AuthContext` stores the user. On page load it restores the session by calling `/api/auth/me`
   when a token is saved.
-- The token key is `jp_token`. With **Remember me** it goes in `localStorage`; without it, in
-  `sessionStorage` (cleared when the browser closes). See `tokenStore` in `src/lib/api.js`.
+- The token is in the cookie `jp_token`, which has no end date: all tabs share it and closing the browser deletes it.
+  The backend ignores the cookie and reads the `Authorization` header. See `tokenStore` in `src/lib/api.js`.
 - API errors are turned into readable messages (FastAPI validation lists are joined).
 
 ### 7.3 Design system (`src/index.css`)
@@ -583,8 +588,13 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 10. Known issues and gotchas
 
 - New partner businesses go live without review until there is an admin page.
-- A login lasts 60 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES`) and is not renewed while someone is active. When it
-  ends, the user is sent to the login page and back to the same page after, but text typed in an open form is lost.
+- A login lasts one day (`ACCESS_TOKEN_EXPIRE_MINUTES`) or until the browser closes, and is not renewed while someone
+  is active. When it ends, the user is sent to the login page and back to the same page after, but text typed in an
+  open form is lost. Closing one tab does not log out. A browser set to "continue where you left off" may keep the login.
+- The login limit uses the address of the connection. Behind a reverse proxy, start uvicorn with `--proxy-headers` and
+  `--forwarded-allow-ips`, or all visitors count as one address.
+- Only the chat has a daily limit. Making a trip plan also uses Gemini and has none, and one person can still open
+  several accounts.
 - `closed_days` counts for the first day only: a vehicle hire cannot start on a closed day but may run over one.
 - The trip page shows the cost with partner prices, but the LLM writes its tips before partners are
   matched, so a tip may still quote the average-based estimate (for example "205,330 exceeds your budget"
@@ -630,6 +640,16 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-31: Login lock, daily chat limit, one-day login that ends with the browser
+- **Login:** 5 wrong passwords lock an account for that address for 15 minutes (20 over all accounts from one address).
+  The owner can still log in from elsewhere. **Chat:** 14 messages per user per day; the panel shows how many are left.
+  Both are in `app/limits.py`, set in `.env`, and counted in the new tables `login_attempts` and `chat_usage`.
+- **Session:** tokens last a day and live in a session cookie instead of `localStorage`. The "Remember me" box is gone,
+  and logins saved by earlier versions are removed, so everyone logs in once more.
+- **Verified:** 62 backend tests (10 new, including 16 chat messages at once); in headless Chrome with a stand-in for
+  the AI: reload, a second tab, closing and reopening the browser, the chat limit and the login lock; lint and build
+  clean. Not run against PostgreSQL or the real Gemini.
 
 ### 2026-12-31: Error pages (404, 500, 502, 503, 504, no connection)
 - **Look:** someone walks home at night in a thunderstorm, under an umbrella, shaking their head at the thought

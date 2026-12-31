@@ -114,6 +114,7 @@ export default function ChatPanel({ open, onClose }) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [usage, setUsage] = useState(null) // { limit, left } for today; limit null = no limit
   const [listening, setListening] = useState(false)
   const [voiceLang, setVoiceLang] = useState('en-US')
   const [readAloud, setReadAloud] = useState(false)
@@ -126,6 +127,9 @@ export default function ChatPanel({ open, onClose }) {
     if (open) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [open, chat.messages.length, busy])
   useEffect(() => {
+    if (open) api.chatUsage().then(setUsage).catch(() => {}) // only a hint: the server decides
+  }, [open])
+  useEffect(() => {
     if (!open) {
       recognizer.current?.abort()
       window.speechSynthesis?.cancel()
@@ -137,15 +141,18 @@ export default function ChatPanel({ open, onClose }) {
     return () => { clearTimeout(t); document.removeEventListener('keydown', onKey) }
   }, [open, onClose])
 
+  const usedUp = Boolean(usage?.limit) && usage.left === 0
+
   async function send(text, { voice = false } = {}) {
     const message = text.trim()
-    if (!message || busy) return
+    if (!message || busy || usedUp) return
     setError('')
     setInput('')
     setBusy(true)
     setChat((c) => ({ ...c, messages: [...c.messages, { role: 'user', text: message, voice, at: Date.now() }] }))
     try {
       const res = await api.chat({ message, history: chat.history, voice })
+      setUsage(res.usage)
       setChat((c) => ({
         ...c,
         history: res.history,
@@ -153,7 +160,8 @@ export default function ChatPanel({ open, onClose }) {
       }))
       if (voice || readAloud) speak(res.reply, voiceLang)
     } catch (err) {
-      setError(err.message)
+      if (err.status === 429 && usage) setUsage({ ...usage, left: 0 })
+      else setError(err.message)
       setInput(message)
       setChat((c) => ({ ...c, messages: c.messages.slice(0, -1) }))
     } finally {
@@ -222,7 +230,7 @@ export default function ChatPanel({ open, onClose }) {
           <p className="text-[15px] font-extrabold leading-tight text-ink">YATHRA AI</p>
           <p className="flex items-center gap-1.5 text-xs text-ink-muted">
             <span className={`h-1.5 w-1.5 rounded-full ${busy ? 'animate-pulse bg-amber-500' : listening ? 'animate-pulse bg-rose-500' : 'bg-emerald-500'}`} />
-            {busy ? 'Thinking…' : listening ? 'Listening…' : 'Sri Lanka travel assistant'}
+            {busy ? 'Thinking…' : listening ? 'Listening…' : usage?.limit ? `${usage.left} of ${usage.limit} messages left today` : 'Sri Lanka travel assistant'}
           </p>
         </div>
         <IconButton
@@ -252,8 +260,8 @@ export default function ChatPanel({ open, onClose }) {
             <div className="flex flex-col gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
-                  key={s} onClick={() => send(s)}
-                  className="group flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-4 py-3 text-left text-sm font-semibold text-ink-soft ring-1 ring-ink/5 transition hover:bg-white hover:text-brand-700"
+                  key={s} onClick={() => send(s)} disabled={usedUp}
+                  className="disabled:opacity-50 group flex items-center justify-between gap-3 rounded-2xl bg-white/80 px-4 py-3 text-left text-sm font-semibold text-ink-soft ring-1 ring-ink/5 transition hover:bg-white hover:text-brand-700"
                 >
                   {s}
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-muted transition group-hover:text-brand-600" />
@@ -319,12 +327,18 @@ export default function ChatPanel({ open, onClose }) {
 
       {error && <p className="mx-4 mb-2 rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">{error}</p>}
 
+      {usedUp && (
+        <p role="status" className="mx-4 mb-2 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800">
+          You’ve used all {usage.limit} messages for today. You can chat again after midnight.
+        </p>
+      )}
+
       {/* Composer */}
       <form onSubmit={(e) => { e.preventDefault(); send(input) }} className="border-t border-ink/5 bg-white/70 px-3 pb-3 pt-2.5">
         <div className="flex items-end gap-2 rounded-[1.4rem] bg-white p-1.5 ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-brand-400">
           {SpeechRecognition && (
             <button
-              type="button" onClick={toggleMic} disabled={busy}
+              type="button" onClick={toggleMic} disabled={busy || usedUp}
               aria-label={listening ? 'Stop listening' : 'Talk to YATHRA AI'}
               className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition disabled:opacity-50 ${
                 listening ? 'animate-pulse bg-rose-500 text-white' : 'text-brand-700 hover:bg-brand-50'
@@ -343,7 +357,7 @@ export default function ChatPanel({ open, onClose }) {
             className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
           />
           <button
-            type="submit" disabled={busy || !input.trim()} aria-label="Send"
+            type="submit" disabled={busy || usedUp || !input.trim()} aria-label="Send"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-30"
           >
             <Send className="h-4 w-4" />

@@ -1,18 +1,17 @@
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 const TOKEN_KEY = 'jp_token'
 
-// "Remember me" keeps the token in localStorage; otherwise it lives only for this browser session.
-export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY),
-  set: (t, remember = true) => {
-    tokenStore.clear()
-    ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, t)
-  },
-  clear: () => {
-    localStorage.removeItem(TOKEN_KEY)
-    sessionStorage.removeItem(TOKEN_KEY)
-  },
+// The login lives in a cookie without an end date: every tab shares it and the browser drops it when it closes.
+// The backend never reads the cookie (it wants the Authorization header), so other sites cannot misuse it.
+const cookie = (value, rest = '') => {
+  document.cookie = `${TOKEN_KEY}=${value}; path=/; SameSite=Strict${window.location.protocol === 'https:' ? '; Secure' : ''}${rest}`
 }
+export const tokenStore = {
+  get: () => document.cookie.split('; ').find((c) => c.startsWith(`${TOKEN_KEY}=`))?.slice(TOKEN_KEY.length + 1) || null,
+  set: (t) => cookie(t),
+  clear: () => cookie('', '; max-age=0'),
+}
+localStorage.removeItem(TOKEN_KEY) // logins saved by earlier versions outlived the browser
 
 // Called when the server no longer accepts the saved login (see AuthContext)
 let sessionExpired = () => {}
@@ -92,6 +91,7 @@ export const api = {
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: 'POST', auth: true }),
   reviewBooking: (id, payload) => request(`/api/bookings/${id}/review`, { method: 'PUT', body: payload, auth: true }),
 
+  chatUsage: () => request('/api/chat/usage', { auth: true }),
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
 
   partnerBusinesses: () => request('/api/partners/businesses', { auth: true }),

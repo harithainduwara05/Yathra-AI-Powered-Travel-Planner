@@ -12,13 +12,17 @@ class Settings(BaseSettings):
     database_url: str
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    access_token_expire_minutes: int = 1440  # one day
+    # After this many wrong passwords an account is locked for that address, for this long
+    login_max_attempts: int = 5
+    login_lock_minutes: int = 15
     cors_origins: str = "http://localhost:5173"
 
     # Trip planner. Empty keys are fine: each service then falls back to built-in mock data,
     # so the whole pipeline runs (and can be demoed) before real keys are added.
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    chat_daily_limit: int = 14  # YATHRA AI messages per user per day; 0 = no limit
     google_maps_api_key: str = ""
     # Folder holding features.py and artifacts/budget_model.pkl; empty = the repo's "buget _predicter"
     budget_model_dir: str = ""
