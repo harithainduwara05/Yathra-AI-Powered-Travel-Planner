@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     login_lock_minutes: int = 15
     cors_origins: str = "http://localhost:5173"
 
+    # Sign-up codes by email. An empty host switches the check off: accounts are then made at once.
+    smtp_host: str = ""
+    smtp_port: int = 587  # 587 = STARTTLS, 465 = SSL
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # e.g. YATHRA <hello@example.com>; empty = smtp_user
+    email_code_minutes: int = 10
+
     # Trip planner. Empty keys are fine: each service then falls back to built-in mock data,
     # so the whole pipeline runs (and can be demoed) before real keys are added.
     gemini_api_key: str = ""

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Lock, Mail, MapPin, Phone, Store, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert } from '../../components/AuthLayout'
+import EmailCode, { useEmailCode } from '../../components/EmailCode'
 import Logo from '../../components/Logo'
 import { DetailsFields, LocationFields } from '../../components/partners/BusinessFields'
 import PhotoUpload from '../../components/partners/PhotoUpload'
@@ -46,22 +47,36 @@ function Account() {
   const [form, setForm] = useState({ full_name: '', email: '', password: '', terms: false })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const emailCode = useEmailCode()
   const onChange = (e) => {
     const { name, value, type, checked } = e.target
     setError('')
     setForm((f) => ({ ...f, [name]: type === 'checkbox' ? checked : value }))
   }
+  // Signed in after this: the steps take over
+  const createAccount = (code) => register(form.full_name, form.email, form.password, 'partner', code)
   async function submit(e) {
     e.preventDefault()
     if (form.password.length < 8) return setError('Use at least 8 characters for the password.')
     if (!form.terms) return setError('Please accept the terms to continue.')
     setBusy(true)
     try {
-      await register(form.full_name, form.email, form.password, 'partner') // signed in now: the steps take over
+      if (!(await emailCode.start(form.email))) await createAccount()
     } catch (err) {
       setError(err.message)
+    } finally {
       setBusy(false)
     }
+  }
+  if (emailCode.open) {
+    return (
+      <Frame>
+        <Logo to="/partners" tagline="Partners" />
+        <h1 className="mt-8 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Check your email</h1>
+        <p className="mb-7 mt-2 text-ink-soft">Confirm that this address is yours. Next you tell us about your business.</p>
+        <EmailCode flow={emailCode} onVerify={createAccount} />
+      </Frame>
+    )
   }
   return (
     <Frame>
@@ -79,7 +94,7 @@ function Account() {
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="new-password" placeholder="Min. 8 characters" required maxLength={72} value={form.password} onChange={onChange} />
         <Checkbox name="terms" checked={form.terms} onChange={onChange}>I agree to the Terms of Service and Privacy Policy.</Checkbox>
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" disabled={busy}>{busy ? 'Creating account…' : <>Continue<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : <>Continue<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}</Button>
       </form>
       <p className="mt-5 text-center text-sm text-ink-soft">
         Already have a partner account? <Link to={LOGIN.pathname} state={LOGIN.state} className="font-bold text-brand-700 hover:underline">Log in</Link>

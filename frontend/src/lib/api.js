@@ -59,6 +59,8 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
 }
 
 export const api = {
+  /** Emails a sign-up code. `required: false` = the server needs none. */
+  sendEmailCode: (email) => request('/api/auth/email-code', { method: 'POST', body: { email } }),
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
   me: () => request('/api/auth/me', { auth: true }),

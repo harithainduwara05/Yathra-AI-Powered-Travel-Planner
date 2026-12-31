@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -25,6 +26,8 @@ async def lifespan(app: FastAPI):
     # Creates tables on startup. Switch to Alembic migrations once the schema grows.
     Base.metadata.create_all(bind=engine)
     _ensure_user_role_column()
+    if not get_settings().smtp_host:
+        logging.getLogger("uvicorn.error").warning("SMTP_HOST is not set: new accounts are made without checking the email")
     yield
 
 

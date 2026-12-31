@@ -56,6 +56,7 @@ _Last updated: 2027-01-01_
 | Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
 | Explore and saved places | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
+| Email code when signing up | 🟡 Done for travellers and partners, works locally with Gmail; the live server still needs the `SMTP_*` settings in its `.env` (section 5), until then it asks for no code |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
 | Forgot password | ⛔ UI only: shows a "not available yet" notice |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
@@ -75,7 +76,7 @@ _Last updated: 2027-01-01_
 | Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
 | Tests | 🟡 Partner matching, bookings, reviews, nearby places, role separation & legacy migration (`backend/tests/`); the rest is manual |
-| CI and automatic deploy to Oracle Cloud (GitHub Actions) | 🟡 Written (`.github/workflows/ci.yml`, `deploy/`); server setup done; waiting for the `DEPLOY_SSH_KEY` secret and the first run (section 4.5) |
+| CI and automatic deploy to Oracle Cloud (GitHub Actions) | ✅ Done: every push to `main` is tested and deployed to https://yathratravel.duckdns.org (section 4.5) |
 | Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
 **Suggested next steps (phase 2):** add real Gemini and Google Maps keys and test them, save
@@ -256,7 +257,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │       │   ├── partners.py    ← partner matching (see "Partner matching" in section 1)
 │       │   └── geo.py         ← provinces, terrain, expressways, highlights per destination
 │       └── routers/
-│           ├── auth.py        ← /api/auth/register, /login, /me
+│           ├── auth.py        ← /api/auth/email-code, /register, /login, /me
 │           ├── profile.py     ← /api/profile (name, preferences, password)
 │           ├── trips.py       ← /api/trips CRUD (owner only) + /api/trips/{id}/plan
 │           ├── places.py      ← /api/destinations, /api/weather/{slug}
@@ -403,6 +404,10 @@ because the server has only 1 GB of memory.
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | One day |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Wrong passwords for one account from one address before it is locked; an address gets 4 times as many over all accounts |
 | `LOGIN_LOCK_MINUTES` | `15` | How long the lock lasts |
+| `SMTP_HOST`, `SMTP_PORT` | `smtp.gmail.com`, `587` | Email service for sign-up codes (587 = STARTTLS, 465 = SSL). **Empty host = no code is asked for** |
+| `SMTP_USER`, `SMTP_PASSWORD` | `you@gmail.com`, app password | Gmail needs an [app password](https://myaccount.google.com/apppasswords), not the normal one |
+| `SMTP_FROM` | `YATHRA <you@gmail.com>` | Sender people see; empty = `SMTP_USER` |
+| `EMAIL_CODE_MINUTES` | `10` | How long a code works |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list |
 | `GEMINI_API_KEY` | empty | Empty = mock planner |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | |
@@ -426,7 +431,8 @@ because the server has only 1 GB of memory.
 | Method | Endpoint | Auth | Body | Returns |
 |---|---|---|---|---|
 | GET | `/api/health` | none | | `{"status":"ok"}` |
-| POST | `/api/auth/register` | none | `{full_name, email, password}` | `201` `{access_token, token_type, user}`; `409` if email exists |
+| POST | `/api/auth/email-code` | none | `{email}` | `{required, resend_seconds, expires_minutes}`; `required: false` when SMTP is not set up. `409` if email exists, `429` with `Retry-After` after too many codes, `503` if the email service fails |
+| POST | `/api/auth/register` | none | `{full_name, email, password, role, code}` | `201` `{access_token, token_type, user}`; `409` if email exists; `400` if the code is wrong or no longer works (`code` is ignored when SMTP is not set up) |
 | POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
@@ -661,6 +667,17 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
 
+### 2027-01-01: Email code when signing up
+- **Added** a 6-digit code by email before an account is made, for travellers and partners (`app/email_codes.py`,
+  `app/mailer.py`, `components/EmailCode.jsx`). The account is created only after the code is right. Accounts that
+  already exist are not affected.
+- **Rules:** a code works for 10 minutes and 5 tries, and only the newest one counts. A new one can be sent after 60 seconds;
+  at most 5 per email and 20 per address an hour. Only a keyed hash is stored (new table `email_codes`).
+- **Off until set up:** without `SMTP_HOST` accounts are made at once, as before, and the backend logs a warning at startup.
+- **Verified:** 77 backend tests (9 new); both sign-up flows in headless Chrome with a stand-in for the email service;
+  lint and build clean. With the YATHRA Gmail account and local PostgreSQL, a real code was sent and accepted.
+  **Not tested:** sending from the live server.
+
 ### 2027-01-01: CI and automatic deploy to Oracle Cloud
 - **Added** `.github/workflows/ci.yml` (backend tests, frontend lint and build; then deploy, for `main` only) and
   `deploy/` (see section 4.5). The production frontend calls the API on its own address, so nginx must pass `/api/` and
@@ -668,7 +685,7 @@ Newest first. Add an entry after every task: what changed, which files, and how 
 - **Verified:** 68 backend tests in a new virtual environment without `.env`; lint and build clean; `deploy.sh` in a
   simulated server folder: success, a backend that does not start (old version came back) and code that fails the check
   (nothing swapped). `setup-server.sh` ran on the real server; site, API and uploads answer over HTTPS.
-  **Not tested yet:** the workflow on GitHub and a deploy on the real server.
+  The first run on GitHub passed and deployed to the real server. **Not tested:** a rollback on the real server.
 
 ### 2026-12-31: Trips cannot be made in the past
 - **Rule** (`app/dates.py`): a trip starts today or later, by the day in Sri Lanka. `POST` and `PUT /api/trips` answer

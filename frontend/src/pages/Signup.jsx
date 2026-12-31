@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Lock, Mail, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
+import EmailCode, { useEmailCode } from '../components/EmailCode'
 import Button from '../components/ui/Button'
 import Input, { Checkbox } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
@@ -13,6 +14,7 @@ export default function Signup() {
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const emailCode = useEmailCode()
 
   const onChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -29,14 +31,18 @@ export default function Signup() {
     return Object.keys(er).length === 0
   }
 
+  async function createAccount(code) {
+    await register(form.full_name, form.email, form.password, 'traveller', code)
+    navigate('/onboarding', { replace: true })
+  }
+
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
     if (!validate()) return
     setBusy(true)
     try {
-      await register(form.full_name, form.email, form.password, 'traveller')
-      navigate('/onboarding', { replace: true })
+      if (!(await emailCode.start(form.email))) await createAccount()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -52,10 +58,11 @@ export default function Signup() {
       imagePosition="60% center"
       caption="Join our travel community"
       place="Tea country · Nuwara Eliya"
-      title="Start Your Journey"
-      subtitle="Create your account and discover a smarter way to explore Sri Lanka."
+      title={emailCode.open ? 'Check your email' : 'Start Your Journey'}
+      subtitle={emailCode.open ? 'One last step: confirm that this address is yours.' : 'Create your account and discover a smarter way to explore Sri Lanka.'}
       footer={<>Already have an account? <Link to="/login" className="font-bold text-brand-700 hover:underline">Log in</Link></>}
     >
+      {emailCode.open ? <EmailCode flow={emailCode} onVerify={createAccount} /> : <>
       <form onSubmit={onSubmit} className="flex flex-col gap-[var(--gap)]">
         <Alert>{error}</Alert>
         <Input label="Full name" icon={User} name="full_name" autoComplete="name" placeholder="Your full name" required value={form.full_name} onChange={onChange} />
@@ -73,10 +80,11 @@ export default function Signup() {
         </div>
 
         <Button type="submit" disabled={busy} className="mt-[var(--label-gap)] !h-[var(--field-h)] w-full">
-          {busy ? 'Creating account…' : <>Create Account <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
+          {busy ? 'Please wait…' : <>Create Account <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
         </Button>
       </form>
       <SocialAuth label="Sign up with Google" />
+      </>}
     </AuthLayout>
   )
 }

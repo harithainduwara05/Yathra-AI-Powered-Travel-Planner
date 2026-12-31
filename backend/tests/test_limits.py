@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["SMTP_HOST"] = ""  # never send email from tests, whatever .env says
 os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-key-at-least-32-chars")
 
 import bcrypt  # noqa: E402

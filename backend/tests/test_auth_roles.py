@@ -5,6 +5,7 @@ import unittest
 from types import SimpleNamespace
 
 os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["SMTP_HOST"] = ""  # never send email from tests, whatever .env says
 os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-key-at-least-32-chars")
 
 import jwt  # noqa: E402

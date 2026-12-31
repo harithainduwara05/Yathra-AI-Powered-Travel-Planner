@@ -1,25 +1,50 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import limits
+from .. import email_codes, limits
+from ..config import get_settings
 from ..database import get_db
 from ..models import User
-from ..schemas import TokenResponse, UserCreate, UserLogin, UserOut
+from ..schemas import EmailCodeIn, EmailCodeOut, TokenResponse, UserCreate, UserLogin, UserOut
 from ..security import create_access_token, get_current_user, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+EMAIL_TAKEN = "An account with this email already exists"
+
+
+@router.post("/email-code", response_model=EmailCodeOut)
+def send_email_code(data: EmailCodeIn, request: Request, db: Session = Depends(get_db)):
+    """First step of signing up: email a code that /register then asks for."""
+    email = data.email.lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
+    s = get_settings()
+    if not s.smtp_host:
+        return EmailCodeOut(required=False)
+    email_codes.send(db, email, request.client.host if request.client else "")
+    return EmailCodeOut(required=True, resend_seconds=email_codes.RESEND_SECONDS, expires_minutes=s.email_code_minutes)
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(data: UserCreate, db: Session = Depends(get_db)):
     email = data.email.lower()
     if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
+        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
+    if get_settings().smtp_host:
+        email_codes.check(db, email, data.code)
 
     user = User(full_name=data.full_name.strip(), email=email, hashed_password=hash_password(data.password), role=data.role)
     db.add(user)
-    db.commit()
+    email_codes.forget(db, email)
+    try:
+        db.commit()
+    except IntegrityError:  # the same sign-up sent twice at once
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
     db.refresh(user)
     return TokenResponse(access_token=create_access_token(user.id, user.role), user=UserOut.model_validate(user))
 

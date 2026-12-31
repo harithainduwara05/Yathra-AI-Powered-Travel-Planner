@@ -39,8 +39,8 @@ export function AuthProvider({ children }) {
     return user
   }, [])
 
-  const register = useCallback(async (full_name, email, password, role = 'traveller') => {
-    const { access_token, user } = await api.register({ full_name, email, password, role })
+  const register = useCallback(async (full_name, email, password, role = 'traveller', code = undefined) => {
+    const { access_token, user } = await api.register({ full_name, email, password, role, code })
     tokenStore.set(access_token)
     setExpired(false)
     setUser(user)

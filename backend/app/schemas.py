@@ -15,6 +15,17 @@ class UserCreate(BaseModel):
     # bcrypt only uses the first 72 bytes of a password
     password: str = Field(min_length=8, max_length=72)
     role: UserRole = "traveller"
+    code: str | None = Field(default=None, max_length=10)  # from the email; needed when SMTP is set up
+
+
+class EmailCodeIn(BaseModel):
+    email: EmailStr
+
+
+class EmailCodeOut(BaseModel):
+    required: bool  # False = no code was sent and none is needed
+    resend_seconds: int = 0
+    expires_minutes: int = 0
 
 
 class UserLogin(BaseModel):
