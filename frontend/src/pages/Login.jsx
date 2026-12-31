@@ -19,11 +19,11 @@ export default function Login({ portal = 'traveller' }) {
   const [exiting, setExiting] = useState(false)
   const playIntro = useLoginIntro()
 
-  const mismatchNotice = location.state?.roleMismatch
+  const notice = location.state?.roleMismatch
     ? isPartnerPortal
       ? 'Sign in with a partner account to access the Partner Dashboard.'
       : 'Sign in with a traveller account to access your Traveller Dashboard.'
-    : ''
+    : location.state?.expired ? 'Your session has expired. Log in again to continue where you were.' : ''
 
   const onChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -83,7 +83,7 @@ export default function Login({ portal = 'traveller' }) {
   return (
     <AuthLayout {...layoutProps} exiting={exiting}>
       <form onSubmit={onSubmit} className="flex flex-col gap-[var(--gap)]">
-        {!error && mismatchNotice && <Alert tone="info">{mismatchNotice}</Alert>}
+        {!error && notice && <Alert tone="info">{notice}</Alert>}
         <Alert>{error}</Alert>
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="current-password" placeholder="Enter your password" required value={form.password} onChange={onChange} />

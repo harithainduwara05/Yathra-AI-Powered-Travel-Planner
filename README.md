@@ -583,8 +583,9 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 10. Known issues and gotchas
 
 - New partner businesses go live without review until there is an admin page.
-- A login lasts 60 minutes and an expired token is not handled mid-session: requests fail until the
-  user logs in again.
+- A login lasts 60 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES`) and is not renewed while someone is active. When it
+  ends, the user is sent to the login page and back to the same page after, but text typed in an open form is lost.
+- `closed_days` counts for the first day only: a vehicle hire cannot start on a closed day but may run over one.
 - The trip page shows the cost with partner prices, but the LLM writes its tips before partners are
   matched, so a tip may still quote the average-based estimate (for example "205,330 exceeds your budget"
   while the cost card says 180,300).
@@ -629,6 +630,17 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-31: Closed days cannot be booked, expired logins are handled
+- **Closed days:** `POST /api/bookings` answers `409` with the weekday when the business is closed. One rule,
+  `open_on` in `availability.py`, is now used by bookings, the place panel, the planner and the chat; vehicle hire
+  ignored closed days everywhere before. The place panel says "Closed on Mondays" instead of "Not free".
+  Places to stay take guests every day.
+- **Expired login:** any `401` on a signed-in request clears the token (`lib/api.js`) and `AuthContext` logs the
+  user out; `ProtectedRoute` opens the right login page (traveller or partner) with a notice, and logging in returns
+  to the same page. A server that is down on page load no longer deletes the saved login.
+- **Verified:** 52 backend tests (3 new); in headless Chrome: expiry while using a trip, on page load, login back
+  to the trip, and a normal logout without the notice; `oxlint` and `vite build` clean.
 
 ### 2026-12-31: Impossible trip warning and interactive trip plan
 - **Backend:** new `planner/feasibility.py` (see "Trip feasibility" in section 1), used by `service.py`, `ai.py`,

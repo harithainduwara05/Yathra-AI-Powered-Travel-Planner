@@ -14,14 +14,18 @@ export const tokenStore = {
   },
 }
 
+// Called when the server no longer accepts the saved login (see AuthContext)
+let sessionExpired = () => {}
+export const onSessionExpired = (fn) => { sessionExpired = fn }
+
 /** Full address of a photo served by the backend: a partner upload ('/uploads/…') or a Google photo ('/api/places/photo…'). */
 export const mediaUrl = (path) => (path?.startsWith('/uploads/') || path?.startsWith('/api/') ? `${API_URL}${path}` : path)
 
 async function request(path, { method = 'GET', body, auth = false } = {}) {
   const isForm = body instanceof FormData // the browser sets the content type of file uploads itself
   const headers = isForm ? {} : { 'Content-Type': 'application/json' }
+  const token = auth ? tokenStore.get() : null
   if (auth) {
-    const token = tokenStore.get()
     if (token) headers.Authorization = `Bearer ${token}`
   }
 
@@ -38,6 +42,11 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
 
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    // Only for the login still in use: a late answer to an old one must not end a new session
+    if (res.status === 401 && token && token === tokenStore.get()) {
+      tokenStore.clear()
+      sessionExpired()
+    }
     let msg = data?.detail ?? `Request failed (${res.status})`
     // FastAPI validation errors come back as a list
     if (Array.isArray(msg)) msg = msg.map((e) => e.msg).join(', ')
