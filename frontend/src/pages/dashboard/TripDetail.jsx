@@ -148,24 +148,8 @@ export default function TripDetail() {
       {actionError && <div className="mt-4"><Alert>{actionError}</Alert></div>}
 
       <div className="mt-5 grid gap-5 xl:grid-cols-3">
-        <div className="flex flex-col gap-5 xl:col-span-2">
-          <Section title="Route" icon={MapPin}>
-            <ol className="relative ml-3 border-l-2 border-dashed border-brand-200">
-              {[{ place: start, label: 'Start' }, ...stops.map((p, i) => ({ place: p, label: `Stop ${i + 1}` }))].map(({ place, label }, i) => (
-                <li key={`${place?.slug}-${i}`} className="relative pb-5 pl-6 last:pb-0">
-                  <span className={`absolute -left-[9px] top-0.5 grid h-4 w-4 place-items-center rounded-full ring-4 ring-white ${i === 0 ? 'bg-ink-muted' : 'bg-brand-600'}`}>
-                    {i === stops.length && <Flag className="h-2.5 w-2.5 text-white" />}
-                  </span>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">{label}</p>
-                  <p className="font-bold text-ink">{place?.name}</p>
-                  <p className="text-xs text-ink-muted">{place?.province} Province</p>
-                </li>
-              ))}
-            </ol>
-            <p className="mt-4 text-xs text-ink-muted">
-              Travelling by {labelOf(TRANSPORT, trip.transport).toLowerCase()}. Distances, drive times and the best stop order are in the AI trip plan below.
-            </p>
-          </Section>
+        <div className="flex min-w-0 flex-col gap-5 xl:col-span-2">
+          <TripPlan trip={trip} onPlanned={planned} onOpenPlace={openPlace} onTripChange={setTrip} />
 
           <Section title="Weather on your trip" icon={CloudRain}>
             {phase === 'past' ? (
@@ -186,12 +170,29 @@ export default function TripDetail() {
             )}
           </Section>
 
-          <TripPlan trip={trip} onPlanned={planned} onOpenPlace={openPlace} />
           {phase !== 'past' && <NearbyPlaces trip={trip} planKey={planKey} onOpen={openPlace} />}
         </div>
 
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           {phase !== 'past' && <TravelAlerts slugs={[trip.start_city, ...trip.destinations]} startsIn={startsIn} />}
+          <Section title="Your stops" icon={MapPin}>
+            <ol className="relative ml-3 border-l-2 border-dashed border-brand-200">
+              {[{ place: start, label: 'Start' }, ...stops.map((p, i) => ({ place: p, label: `Stop ${i + 1}` }))].map(({ place, label }, i) => (
+                <li key={`${place?.slug}-${i}`} className="relative pb-5 pl-6 last:pb-0">
+                  <span className={`absolute -left-[9px] top-0.5 grid h-4 w-4 place-items-center rounded-full ring-4 ring-white ${i === 0 ? 'bg-ink-muted' : 'bg-brand-600'}`}>
+                    {i === stops.length && <Flag className="h-2.5 w-2.5 text-white" />}
+                  </span>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">{label}</p>
+                  <p className="font-bold text-ink">{place?.name}</p>
+                  <p className="text-xs text-ink-muted">{place?.province} Province</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-xs text-ink-muted">
+              Travelling by {labelOf(TRANSPORT, trip.transport).toLowerCase()}. Distances, drive times and the best stop order are in the AI trip plan.
+            </p>
+          </Section>
+
           <Section title="Budget" icon={Wallet}>
             <p className="text-3xl font-extrabold tracking-tight text-ink">{formatLKR(trip.budget_lkr)}</p>
             <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
