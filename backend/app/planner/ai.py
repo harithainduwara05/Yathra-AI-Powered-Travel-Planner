@@ -75,7 +75,10 @@ def mock_plan(facts: dict) -> dict:
     if facts["peak_season"]:
         tips.append("This is peak season: book stays and the driver early, prices rise closer to the date.")
     b = facts["budget"]
-    if b["user_budget"]:
+    possible = best["feasibility"]["level"] != "impossible"
+    if not possible:
+        tips.append(f"{best['feasibility']['message']} Add days or leave out some places.")
+    if b["user_budget"] and possible:  # what an impossible trip would cost says nothing
         if best["total_cost"]["estimate"] > b["user_budget"]:
             tips.append("The estimate is over your budget. A smaller vehicle, fewer stops or a cheaper stay style brings it down.")
         else:
@@ -101,6 +104,8 @@ Tasks:
    "alerts" holds real travel alerts from today's Sri Lankan news. If one affects a stop or the whole
    island, mention it in a tip (and in that day's weather_note if it is about weather or landslides).
    Never invent an alert that is not in "alerts".
+   If the chosen route's "feasibility.level" is "impossible", the first tip must say the trip cannot be
+   driven in these days, and neither the reason nor any tip may call the plan easy, or say it fits the budget.
 
 Reply with JSON only, in this shape:
 {"recommended_route_id": str, "reason": str,
