@@ -6,13 +6,13 @@ import { ExternalLink, MapPinned } from 'lucide-react'
 const SELECTED = '#059669' // brand-600
 const OTHER = '#94a3b8' // slate-400
 
-function stopIcon(label, isStart) {
+function stopIcon(label, isStart, dim) {
   return L.divIcon({
     className: '',
     iconSize: [26, 26],
     iconAnchor: [13, 13],
     html: `<div style="display:grid;place-items:center;width:26px;height:26px;border-radius:9999px;
-      background:${isStart ? '#0c2a2f' : SELECTED};color:#fff;font:700 11px/1 system-ui,sans-serif;
+      background:${dim ? OTHER : isStart ? '#0c2a2f' : SELECTED};color:#fff;font:700 11px/1 system-ui,sans-serif;
       border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${label}</div>`,
   })
 }
@@ -26,11 +26,15 @@ function googleMapsUrl(route) {
   return `https://www.google.com/maps/dir/?${params}`
 }
 
-/** Every route option on one map; the selected one is drawn on top in brand green with numbered stops. */
-export default function RouteMap({ routes, selectedId, onSelect }) {
+/**
+ * Every route option on one map; the selected one is drawn on top in brand green with numbered stops.
+ * focus: slugs to zoom to (one day of the trip); the other stops turn grey.
+ */
+export default function RouteMap({ routes, selectedId, onSelect, focus, title }) {
   const el = useRef(null)
   const map = useRef(null)
   const layer = useRef(null)
+  const focusKey = focus?.join() ?? '' // a stable value for the effect below
 
   useEffect(() => {
     map.current = L.map(el.current, { scrollWheelZoom: false })
@@ -59,20 +63,23 @@ export default function RouteMap({ routes, selectedId, onSelect }) {
         .on('click', () => onSelect?.(r.id))
         .addTo(group)
     }
+    const near = new Set(focusKey ? focusKey.split(',') : [])
     selected.points.forEach((p, i) => {
-      L.marker([p.lat, p.lon], { icon: stopIcon(i === 0 ? 'S' : i, i === 0), zIndexOffset: i === 0 ? 1000 : 0 })
+      const dim = near.size > 0 && !near.has(p.slug)
+      L.marker([p.lat, p.lon], { icon: stopIcon(i === 0 ? 'S' : i, i === 0, dim), zIndexOffset: dim ? 0 : i === 0 ? 1000 : 500 })
         .bindTooltip(i === 0 ? `Start: ${p.name}` : `${i}. ${p.name}`)
         .addTo(group)
     })
-    map.current.fitBounds(L.latLngBounds(selected.path), { padding: [30, 30] })
-  }, [routes, selectedId, onSelect])
+    const area = near.size ? selected.points.filter((p) => near.has(p.slug)).map((p) => [p.lat, p.lon]) : selected.path
+    map.current.fitBounds(L.latLngBounds(area), { padding: [40, 40], maxZoom: 11 })
+  }, [routes, selectedId, onSelect, focusKey])
 
   const selected = routes.find((r) => r.id === selectedId) ?? routes[0]
   return (
     <div className="rounded-2xl bg-white/60 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
         <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
-          <MapPinned className="h-4 w-4 text-brand-600" />Route map · {selected.label}
+          <MapPinned className="h-4 w-4 text-brand-600" />{title ?? `Route map · ${selected.label}`}
         </h3>
         <a
           href={googleMapsUrl(selected)} target="_blank" rel="noreferrer"
@@ -85,8 +92,9 @@ export default function RouteMap({ routes, selectedId, onSelect }) {
       <div ref={el} className="isolate h-80 w-full overflow-hidden rounded-xl sm:h-96" />
       <p className="mt-2 px-1 text-[11px] text-ink-muted">
         {selected.path_source === 'road'
-          ? 'Road line from Google Maps. Grey dashed lines are the other options; click one to compare.'
-          : 'Straight lines between stops (road line needs a Google Maps key). Click a grey line to compare.'}
+          ? 'Road line from Google Maps.'
+          : 'Straight lines between stops (road line needs a Google Maps key).'}
+        {routes.length > 1 && ' Grey dashed lines are the other options; click one to compare.'}
         {selected.id === 'scenic' && ' Google Maps link may use expressways; choose "Avoid highways" there.'}
       </p>
     </div>

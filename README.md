@@ -42,7 +42,7 @@ From the proposal:
 
 ## 1. Project status
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-31_
 
 | Area | Status |
 |---|---|
@@ -54,11 +54,12 @@ _Last updated: 2026-12-26_
 | Trips (`/dashboard/trips…`) | ✅ Done: list (upcoming, drafts, past), 3-step plan form (create and edit), detail page, delete |
 | Profile (`/dashboard/profile`) | ✅ Done: change name and password, edit travel preferences |
 | Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
-| Explore and saved places, live alerts page | ⛔ Not started: shown as "Coming soon" in the sidebar |
+| Explore and saved places | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
 | Forgot password | ⛔ UI only: shows a "not available yet" notice |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
+| Trip feasibility check | ✅ Done: warns when a day has too much driving and offers one-click fixes (more days, fewer places); also given to the AI planner and YATHRA AI chat |
 | YATHRA AI chat (side panel on every dashboard page, `POST /api/chat`) | ✅ Done: LLM with tools (destinations, weather, cost model, my trips, save trip); text and voice (English/Sinhala) |
 | Saved trip plans | ✅ Done: the last plan per trip is stored (`trip_plans`) and reloads after a refresh; dropped when the route, dates or group change |
 | Transport cost model (`buget _predicter/`) | ✅ Trained LightGBM (test R² 0.989, MAPE 7.2%), loaded by the backend |
@@ -120,6 +121,14 @@ Why not four separate LLM agents: more calls (slower, about 4× the free quota) 
 distances and costs, with errors passing from one agent to the next.
 
 ---
+
+### Trip feasibility (implemented 2026-12-31)
+
+`backend/app/planner/feasibility.py`, fixed rules, not the LLM. Hours of driving per day: up to 7 is fine,
+over 7 is `long`, over 9 is `impossible` (`LONG_DAY_HOURS`, `MAX_DAY_HOURS`). The worst day sets the level of
+the plan. `fixes` lists changes that were checked to work: `{days, drop: [{slug, name}]}`. Stops are spread
+evenly over the days, but moved when that avoids a day with too much driving. The plan response has it as
+`feasibility`; plans saved earlier get it when they are opened. Hours are by road, also for bus and train trips.
 
 ### Partner matching (implemented 2026-12-22)
 
@@ -240,6 +249,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │       │   ├── weather.py     ← Open-Meteo or monsoon climate
 │       │   ├── budget.py      ← loads budget_model.pkl, vehicle profiles, 23 model inputs, other costs
 │       │   ├── ai.py          ← Gemini or mock planner
+│       │   ├── feasibility.py ← driving hours per day, spreading stops over days, fixes
 │       │   ├── partners.py    ← partner matching (see "Partner matching" in section 1)
 │       │   └── geo.py         ← provinces, terrain, expressways, highlights per destination
 │       └── routers/
@@ -275,6 +285,9 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
         │   ├── ui/Field.jsx          ← Select, Textarea, ChipGroup (single or multi toggle chips)
         │   ├── ui/States.jsx         ← Spinner, ErrorState, PageHeader
         │   ├── dashboard/DashboardLayout.jsx ← sidebar (desktop), bottom nav (mobile), onboarding gate
+        │   ├── dashboard/TripPlan.jsx        ← AI trip plan: summary, tabs, settings
+        │   ├── dashboard/plan/               ← its parts: DayExplorer, RouteOptions, CostPanel, PlanPartners, GoodToKnow, Feasibility
+        │   ├── ui/Tabs.jsx                   ← pill tabs with arrow keys
         │   ├── dashboard/TripCard.jsx        ← trip card + PhaseBadge
         │   ├── dashboard/WeatherCard.jsx     ← weather card + useWeather hook
         │   ├── dashboard/PlaceImage.jsx      ← place photo, or a gradient when there is none
@@ -616,6 +629,20 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2026-12-31: Impossible trip warning and interactive trip plan
+- **Backend:** new `planner/feasibility.py` (see "Trip feasibility" in section 1), used by `service.py`, `ai.py`,
+  the chat's `estimate_trip` and `GET /api/trips/{id}/plan`. Before, four far places in one day (29 hours of
+  driving) gave a plan with no warning and "within budget".
+- **Fixed on the way:** the last stop could be reached and left for home on the same day although earlier days
+  were free; the fallback router gave Jaffna → Colombo 11.6 h but Colombo → Jaffna 7.4 h.
+- **Frontend:** the plan comes first on the trip page: warning with one-click fixes, four summary numbers, then tabs
+  (day by day, route, cost, partners, good to know). Pick a day to see its drives, things to do and partners,
+  with the map zoomed to that day. Cost can be shown per person. `TripPlan.jsx` was split into `dashboard/plan/`.
+  The trip page no longer runs off the screen on phones.
+- **Verified:** 49 backend tests (11 new); plan, day change, cost and a one-click fix in headless Chrome on a
+  scratch database, at desktop and phone width, with no page errors; `oxlint` and `vite build` clean. Run without
+  Google and Gemini keys, so the new Gemini prompt lines are not tested with the real model.
 
 ### 2026-12-26: Live alerts page
 - **Frontend:** `pages/dashboard/Alerts.jsx` at `/dashboard/alerts`: alerts for all of Sri Lanka or one

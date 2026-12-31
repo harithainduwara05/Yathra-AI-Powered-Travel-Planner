@@ -5,29 +5,8 @@ import { GROUPS, stopContext, stopWhen } from '../../lib/places'
 import { Alert } from '../AuthLayout'
 import GlassCard from '../ui/GlassCard'
 import { Spinner } from '../ui/States'
+import Tabs from '../ui/Tabs'
 import PlaceCard from './PlaceCard'
-
-function Tabs({ items, value, onChange, label }) {
-  return (
-    <div role="tablist" aria-label={label} className="flex gap-1.5 overflow-x-auto pb-1">
-      {items.map((t) => {
-        const on = t.value === value
-        return (
-          <button
-            key={t.value} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.value)}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition
-              ${on ? 'bg-ink text-white shadow-glass' : 'bg-white/70 text-ink-soft hover:bg-white hover:text-ink'}`}
-          >
-            {t.icon && <t.icon className="h-4 w-4" />}
-            <span>{t.label}</span>
-            {t.hint && <span className={`text-xs font-medium ${on ? 'text-white/70' : 'text-ink-muted'}`}>{t.hint}</span>}
-            {t.count != null && <span className={`rounded-full px-1.5 text-[11px] font-bold ${on ? 'bg-white/20' : 'bg-ink/5'}`}>{t.count}</span>}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 /**
  * Places to stay, eat and visit near each stop. Verified YATHRA partners come first, best rated;
