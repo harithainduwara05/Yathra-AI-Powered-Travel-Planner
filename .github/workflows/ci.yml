@@ -1,0 +1,104 @@
+name: CI and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the running check. On main runs wait for each other,
+# so a deploy is never cut off halfway.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"  # same as the server
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      # httpx2 is needed only by FastAPI's TestClient
+      - run: pip install -r requirements.txt httpx2
+      # SQLite in memory, no API keys needed
+      - run: python -m unittest discover -s tests
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # Empty = the API is on the same address as the site (nginx passes /api and /uploads on)
+      - run: npm run build
+        env:
+          VITE_API_URL: ""
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: frontend/dist
+          retention-days: 3
+
+  deploy:
+    name: Deploy to Oracle Cloud
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE: yathratravel.duckdns.org
+      SSH_USER: ubuntu
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: release/frontend/dist
+      - name: Pack the release
+        run: |
+          mkdir -p release/backend release/model
+          cp -r backend/app backend/requirements.txt release/backend/
+          cp -r "buget _predicter/features.py" "buget _predicter/artifacts" release/model/
+          cp deploy/deploy.sh release/
+          tar -czf release.tar.gz -C release .
+      - name: Send it to the server and switch over
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          RELEASE: yathra-deploy/release-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::Add the DEPLOY_SSH_KEY secret first (README, section 4.5)"; exit 1; }
+          install -m 600 /dev/null key
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > key
+          ssh -i key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts "$SSH_USER@$SITE" \
+            "set -e; mkdir -p $RELEASE; trap 'rm -rf $RELEASE' EXIT; tar -xzf - -C $RELEASE; bash $RELEASE/deploy.sh $RELEASE </dev/null" \
+            < release.tar.gz
+      - name: Remove the key
+        if: always()
+        run: rm -f key
+      - name: Check the public site
+        run: |
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -m 15 "https://$SITE/api/health"
+          curl -fsS -m 15 -o /dev/null "https://$SITE/"

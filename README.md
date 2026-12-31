@@ -42,7 +42,7 @@ From the proposal:
 
 ## 1. Project status
 
-_Last updated: 2026-12-31_
+_Last updated: 2027-01-01_
 
 | Area | Status |
 |---|---|
@@ -75,6 +75,7 @@ _Last updated: 2026-12-31_
 | Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
 | Tests | 🟡 Partner matching, bookings, reviews, nearby places, role separation & legacy migration (`backend/tests/`); the rest is manual |
+| CI and automatic deploy to Oracle Cloud (GitHub Actions) | 🟡 Written (`.github/workflows/ci.yml`, `deploy/`); server setup done; waiting for the `DEPLOY_SSH_KEY` secret and the first run (section 4.5) |
 | Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
 **Suggested next steps (phase 2):** add real Gemini and Google Maps keys and test them, save
@@ -225,6 +226,8 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 ```
 .
 ├── README.md                  ← this file (keep it up to date)
+├── .github/workflows/ci.yml   ← tests, lint and build on every push and pull request; deploys main
+├── deploy/                    ← deploy.sh (run by the pipeline), setup-server.sh (one time), known_hosts
 ├── .gitignore                 ← ignores node_modules, .venv, dist, all .env files, local tooling
 ├── backend/
 │   ├── .env.example           ← copy to .env (never commit .env)
@@ -368,6 +371,23 @@ pip install httpx2              # needed by FastAPI's TestClient
 $env:DATABASE_URL = "sqlite:///./smoke.db"
 python -c "from fastapi.testclient import TestClient; from app.main import app; c=TestClient(app).__enter__(); print(c.post('/api/auth/register', json={'full_name':'T','email':'t@x.com','password':'secret123'}).status_code)"
 ```
+
+### 4.5 Deploying (GitHub Actions to Oracle Cloud)
+
+Site: https://yathratravel.duckdns.org (Ubuntu VM, nginx, systemd service `fastapi`, PostgreSQL on the same machine).
+
+Every push to `main` runs the tests, lint and build. If all pass, the release is sent over SSH and `deploy/deploy.sh`
+checks that the new code starts with the server's Python, swaps it in, restarts the backend and calls `/api/health`.
+If the backend does not answer, the previous version is put back and the run fails. The frontend is built on GitHub
+because the server has only 1 GB of memory.
+
+- **Not touched by a deploy:** the database, `backend/.env` and `backend/uploads`. New settings must be added to
+  the server's `.env` by hand, followed by `sudo systemctl restart fastapi`.
+- **Do not edit code on the server:** the next deploy replaces it.
+- **One-time setup:** open TCP 443 in the Oracle Cloud security list, run `deploy/setup-server.sh` on the server, and
+  save the private key it makes as the GitHub Actions secret `DEPLOY_SSH_KEY`.
+- **Deploy again by hand:** GitHub, Actions, "CI and deploy", "Run workflow".
+- A rollback restores code only. Database changes made at startup and newly installed Python packages stay.
 
 ---
 
@@ -640,6 +660,15 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: CI and automatic deploy to Oracle Cloud
+- **Added** `.github/workflows/ci.yml` (backend tests, frontend lint and build; then deploy, for `main` only) and
+  `deploy/` (see section 4.5). The production frontend calls the API on its own address, so nginx must pass `/api/` and
+  `/uploads/` on unchanged; `setup-server.sh` writes that nginx site.
+- **Verified:** 68 backend tests in a new virtual environment without `.env`; lint and build clean; `deploy.sh` in a
+  simulated server folder: success, a backend that does not start (old version came back) and code that fails the check
+  (nothing swapped). `setup-server.sh` ran on the real server; site, API and uploads answer over HTTPS.
+  **Not tested yet:** the workflow on GitHub and a deploy on the real server.
 
 ### 2026-12-31: Trips cannot be made in the past
 - **Rule** (`app/dates.py`): a trip starts today or later, by the day in Sri Lanka. `POST` and `PUT /api/trips` answer
