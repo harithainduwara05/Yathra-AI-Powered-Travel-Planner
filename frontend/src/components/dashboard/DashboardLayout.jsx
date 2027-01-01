@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell, CalendarCheck, ChevronDown, Compass, LayoutDashboard, LogOut, Map, Plus, UserRound, Van } from 'lucide-react'
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Photo, { BLURRED } from '../ui/Photo'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
-import { formatTime } from '../../lib/travel'
 import ChatPanel from '../assistant/ChatPanel'
 import VanLauncher from '../assistant/VanLauncher'
 import Logo from '../Logo'
@@ -135,7 +134,7 @@ function ProfileMenu({ onAssistant }) {
 }
 
 export default function DashboardLayout() {
-  const { preferences, closesAt, error, retry } = useProfile()
+  const { preferences, error, retry } = useProfile()
   const [assistantOpen, setAssistantOpen] = useState(false)
   const closeAssistant = useCallback(() => setAssistantOpen(false), [])
 
@@ -169,12 +168,6 @@ export default function DashboardLayout() {
 
       {/* Room at the end on phones, so the van does not cover the last buttons */}
       <main className="container-page pb-28 pt-6 sm:py-8">
-        {closesAt && (
-          <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50/95 px-5 py-3.5 text-sm text-amber-900">
-            <p><b>Your account closes on {formatTime(closesAt)}.</b> After that it cannot be undone.</p>
-            <Link to="/dashboard/profile?tab=security" className="font-bold text-brand-700 hover:underline">Keep my account</Link>
-          </div>
-        )}
         <Outlet />
       </main>
 

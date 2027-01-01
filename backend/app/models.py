@@ -310,7 +310,7 @@ class LoginSession(Base):
 
 
 class AccountClosure(Base):
-    """The user asked to close the account. From `closes_at` on nobody can log in to it (closing.py).
+    """The user asked to delete the account, which ends every login. From `closes_at` on nobody can log in to it (closing.py).
 
     Nothing is removed: the account and its data stay in the tables. Undoing in time removes this row.
     """

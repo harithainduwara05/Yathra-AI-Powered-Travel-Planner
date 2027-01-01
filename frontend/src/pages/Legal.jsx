@@ -6,7 +6,7 @@ import Logo from '../components/Logo'
 import GlassCard from '../components/ui/GlassCard'
 
 // Keep these true: when the app starts to store or share something new, change the text and the date.
-const UPDATED = '1 January 2027'
+const UPDATED = '2 January 2027'
 const EMAIL = 'yathraaipoweredtravelplanner@gmail.com'
 
 const PAGES = {
@@ -77,8 +77,8 @@ const PAGES = {
       ]],
       ['How long, and your choices', [
         'We keep your data while you have an account. You can change your name, preferences, trips and listings in the app.',
-        'Travellers can close their account under Profile, Security. You can undo this for 10 days. After that nobody can log in to the account, but we still keep its data.',
-        'To get a copy of your data or have it deleted for good, email us from the address of your account.',
+        'Travellers can delete their account under Profile, Security. You are logged out at once and can still keep the account for 10 days by logging in. After that nobody can log in to it or get it back.',
+        'To get a copy of your data or have it deleted, email us from the address of your account.',
       ]],
       ['Security', [
         'Connections to the site are encrypted. Changing your password ends all other logins. No system is perfectly safe, so use a password you use nowhere else.',

@@ -22,13 +22,14 @@ from .. import closing, google_login
 from ..config import get_settings
 from ..database import get_db
 from ..models import EmailProof, User
-from ..security import hash_password, start_session
+from ..security import STEP_MINUTES, create_step_token, hash_password, start_session
 
 router = APIRouter(prefix="/api/auth/google", tags=["auth"])
 
 STATE_AUDIENCE = "google-login"
 STATE_COOKIE = "google_login"
 STATE_MINUTES = 10
+KEEP_COOKIE = "jp_keep"  # read by frontend/src/lib/api.js when the account waits to be deleted
 LOGIN_COOKIE = "jp_token"  # the same cookie as tokenStore in frontend/src/lib/api.js
 HOME = {"traveller": "/dashboard", "partner": "/partners/dashboard"}
 LOGIN = {"traveller": "/login", "partner": "/partners/login"}
@@ -100,6 +101,12 @@ def callback(request: Request, state: str = "", code: str = "", error: str = "",
         return problem("failed")
     if user is None:
         return problem(reason)
+
+    if closing.closes_at(db, user.id):
+        res = problem("keep")
+        res.set_cookie(KEEP_COOKIE, create_step_token(user, "keep-account"), max_age=STEP_MINUTES * 60, path="/",
+                       samesite="strict", secure=own.startswith("https://"))
+        return res
 
     query = {"google": "ok", "page": asked["page"], **({"new": "1"} if reason == "new" else {})}
     res = _go(f"{site}{LOGIN[role]}?{urllib.parse.urlencode(query)}")

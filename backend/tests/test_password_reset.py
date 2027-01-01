@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from app import security
 from app.routers import auth, profile
 from app.schemas import EmailCodeIn, PasswordChange, PasswordReset, ResetCodeIn, UserCreate, UserLogin
-from app.security import create_access_token, create_reset_token, get_current_user
+from app.security import create_access_token, create_step_token, get_current_user
 
 OLD, NEW = "Password123", "Different456"
 EMAIL = "new@example.com"
@@ -91,7 +91,7 @@ class PasswordResetTests(unittest.TestCase):
     def test_tokens_cannot_be_swapped(self):
         login = self.account()
         user = self.me(login)
-        self.fails(401, self.me, create_reset_token(user))
+        self.fails(401, self.me, create_step_token(user, "password-reset"))
         self.fails(400, self.reset, login)
         s = self.settings
         for bad in ({"pwd": None}, {"exp": datetime.now(timezone.utc) - timedelta(minutes=1)}):

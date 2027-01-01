@@ -61,7 +61,7 @@ def check(db: Session) -> None:
         news.refresh(db)
     db.commit()  # the weather service can be slow, so do not hold a connection meanwhile
     for trip, saved in rows:
-        if closing.is_closed(db, trip.user_id):
+        if closing.closes_at(db, trip.user_id):
             continue
         db.commit()
         found = _weather(trip, saved.plan)

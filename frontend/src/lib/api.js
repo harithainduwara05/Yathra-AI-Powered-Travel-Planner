@@ -11,6 +11,11 @@ export const tokenStore = {
   set: (t) => cookie(t),
   clear: () => cookie('', '; max-age=0'),
 }
+/** Left by a Google login when the account waits to be deleted (backend/app/routers/google_auth.py). */
+export const keepCookie = {
+  get: () => document.cookie.split('; ').find((c) => c.startsWith('jp_keep='))?.slice(8) || null,
+  clear: () => { document.cookie = 'jp_keep=; path=/; SameSite=Strict; max-age=0' },
+}
 localStorage.removeItem(TOKEN_KEY) // logins saved by earlier versions outlived the browser
 
 // Called when the server no longer accepts the saved login (see AuthContext)
@@ -56,8 +61,10 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
     let msg = data?.detail ?? `Request failed (${res.status})`
     // FastAPI validation errors come back as a list
     if (Array.isArray(msg)) msg = msg.map((e) => e.msg).join(', ')
+    else if (typeof msg === 'object') msg = msg.message // more than a message, see err.data
     const err = new Error(msg)
     err.status = res.status
+    err.data = data?.detail
     throw err
   }
   return data
@@ -119,10 +126,15 @@ export const api = {
   /** Marks this notification and all older ones as seen. */
   readNotifications: (id) => request(`/api/notifications/read?up_to=${id}`, { method: 'POST', auth: true }),
 
-  /** Code to close the account, or to keep it when it is being closed. */
-  sendCloseCode: () => request('/api/profile/close/code', { method: 'POST', auth: true }),
-  closeAccount: (code) => request('/api/profile/close', { method: 'POST', body: { code }, auth: true }),
-  keepAccount: (code) => request('/api/profile/keep', { method: 'POST', body: { code }, auth: true }),
+  sendDeleteCode: () => request('/api/profile/delete/code', { method: 'POST', auth: true }),
+  /** The right code gives a `delete_token`. Nothing is deleted yet. */
+  verifyDeleteCode: (code) => request('/api/profile/delete/verify', { method: 'POST', body: { code }, auth: true }),
+  /** Ends every login, also this one. Gives `closes_at`. */
+  deleteAccount: (delete_token) => request('/api/profile/delete', { method: 'POST', body: { delete_token }, auth: true }),
+  /** For an account that waits to be deleted; the token comes from logging in. */
+  keepOffer: (keep_token) => request('/api/auth/keep/offer', { method: 'POST', body: { keep_token } }),
+  sendKeepCode: (keep_token) => request('/api/auth/keep/code', { method: 'POST', body: { keep_token } }),
+  keepAccount: (keep_token, code) => request('/api/auth/keep', { method: 'POST', body: { keep_token, code } }),
 
   chatUsage: () => request('/api/chat/usage', { auth: true }),
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),

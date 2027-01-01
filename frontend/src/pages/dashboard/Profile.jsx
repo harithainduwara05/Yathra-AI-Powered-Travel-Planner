@@ -4,7 +4,7 @@ import {
   CalendarDays, CheckCircle2, KeyRound, Lock, Mail, MapPin, Save, SlidersHorizontal, Sparkles, User, UserRound, Users,
 } from 'lucide-react'
 import { Alert } from '../../components/AuthLayout'
-import CloseAccount from '../../components/dashboard/CloseAccount'
+import DeleteAccount from '../../components/dashboard/DeleteAccount'
 import ProfilePhoto from '../../components/dashboard/ProfilePhoto'
 import Button from '../../components/ui/Button'
 import { ChipGroup, Select } from '../../components/ui/Field'
@@ -201,7 +201,7 @@ export default function Profile() {
         <Summary />
         <div className="flex min-w-0 flex-col gap-5">
           <Tabs label="Profile sections" items={TABS} value={tab} onChange={(v) => setParams(v === 'profile' ? {} : { tab: v }, { replace: true })} />
-          {tab === 'profile' ? <><AccountCard /><PreferencesCard /></> : <><PasswordCard /><CloseAccount /></>}
+          {tab === 'profile' ? <><AccountCard /><PreferencesCard /></> : <><PasswordCard /><DeleteAccount /></>}
         </div>
       </div>
     </>

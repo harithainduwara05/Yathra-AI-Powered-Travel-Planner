@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
+from typing import Literal
 
 import bcrypt
 import jwt
@@ -34,8 +35,9 @@ def verify_password(password: str, hashed: str) -> bool:
 
 # ---- JWT ----
 
-RESET_AUDIENCE = "password-reset"  # a reset token is never accepted as a login, nor the other way round
-RESET_MINUTES = 15
+# What a short-lived token allows. It is never accepted as a login or for something else.
+Step = Literal["password-reset", "delete-account", "keep-account"]
+STEP_MINUTES = 15
 
 
 def _password_mark(user: User) -> str:
@@ -77,18 +79,23 @@ def start_session(db: Session, user: User) -> str:
     return create_access_token(user, sid)
 
 
-def create_reset_token(user: User) -> str:
-    """Allows setting one new password. It works once, because the new password changes the mark."""
+def end_sessions(db: Session, user: User) -> None:
+    """Every login of this user stops working."""
+    start_session(db, user)  # a new one that nobody gets
+
+
+def create_step_token(user: User, step: Step) -> str:
+    """Allows one next step after someone proved who they are. A new password makes it useless."""
     s = get_settings()
-    payload = {"sub": str(user.id), "aud": RESET_AUDIENCE, "pwd": _password_mark(user),
-               "exp": datetime.now(timezone.utc) + timedelta(minutes=RESET_MINUTES)}
+    payload = {"sub": str(user.id), "aud": step, "pwd": _password_mark(user),
+               "exp": datetime.now(timezone.utc) + timedelta(minutes=STEP_MINUTES)}
     return jwt.encode(payload, s.jwt_secret_key, algorithm=s.jwt_algorithm)
 
 
-def user_for_reset(db: Session, token: str) -> User | None:
+def user_for_step(db: Session, token: str, step: Step) -> User | None:
     s = get_settings()
     try:
-        payload = jwt.decode(token, s.jwt_secret_key, algorithms=[s.jwt_algorithm], audience=RESET_AUDIENCE)
+        payload = jwt.decode(token, s.jwt_secret_key, algorithms=[s.jwt_algorithm], audience=step)
         user = db.get(User, int(payload["sub"]))
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
@@ -120,8 +127,8 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not _same_password(user, payload):
         raise unauthorized
-    if closing.is_closed(db, user.id):
-        unauthorized.detail = closing.CLOSED
+    if closing.closes_at(db, user.id):  # also while it waits: only keeping the account is possible then
+        unauthorized.detail = closing.CLOSED if closing.is_closed(db, user.id) else closing.WAITING
         raise unauthorized
     # No row = has not logged in since this rule exists, so the login they have still counts
     session = db.get(LoginSession, user.id, populate_existing=True)

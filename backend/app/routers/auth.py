@@ -8,11 +8,11 @@ from ..config import get_settings
 from ..database import get_db
 from ..models import EmailProof, User
 from ..schemas import (
-    EmailCodeIn, EmailCodeOut, PasswordReset, PasswordResetOut, ResetCodeIn, ResetCodeOut, TokenResponse, UserCreate,
+    EmailCodeIn, EmailCodeOut, KeepIn, KeepOffer, KeepToken, PasswordReset, PasswordResetOut, ResetCodeIn, ResetCodeOut, TokenResponse, UserCreate,
     UserLogin, UserOut,
 )
 from ..security import (
-    create_reset_token, get_current_user, hash_password, start_session, user_for_reset, verify_password,
+    create_step_token, get_current_user, hash_password, start_session, user_for_step, verify_password,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -70,7 +70,6 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
     if user is None or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
     limits.login_succeeded(db, email, ip)
-    _not_closed(db, user)
     if data.role is not None and user.role != data.role:
         if data.role == "partner":
             raise HTTPException(
@@ -81,6 +80,54 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
             status.HTTP_403_FORBIDDEN,
             "This email belongs to a partner account. Please use Partner Login, or sign up with a separate traveller account.",
         )
+    _not_closed(db, user)
+    if closing.closes_at(db, user.id):
+        offer = _keep_offer(db, user)
+        raise HTTPException(status.HTTP_409_CONFLICT, {"message": closing.WAITING, **offer.model_dump(mode="json")})
+    return TokenResponse(access_token=start_session(db, user), user=UserOut.model_validate(user))
+
+
+# ---------- An account that waits to be deleted: log in -> keep it? -> code -> logged in ----------
+
+def _keep_offer(db: Session, user: User) -> KeepOffer:
+    return KeepOffer(keep_token=create_step_token(user, "keep-account"), email=user.email, closes_at=closing.closes_at(db, user.id))
+
+
+def _waiting_user(db: Session, token: str) -> User:
+    user = user_for_step(db, token, "keep-account")
+    if user is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That took too long. Please log in again.")
+    _not_closed(db, user)
+    if not closing.closes_at(db, user.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This account is not being deleted. Please log in.")
+    return user
+
+
+@router.post("/keep/offer", response_model=KeepOffer)
+def keep_offer(data: KeepToken, db: Session = Depends(get_db)):
+    """What the page shows after a Google login, which only leaves the token in a cookie."""
+    return _keep_offer(db, _waiting_user(db, data.keep_token))
+
+
+@router.post("/keep/code", response_model=EmailCodeOut)
+def send_keep_code(data: KeepToken, request: Request, db: Session = Depends(get_db)):
+    user, s = _waiting_user(db, data.keep_token), get_settings()
+    if not s.smtp_host:
+        return EmailCodeOut(required=False)
+    email_codes.send(db, user.email, request.client.host if request.client else "", "reopen")
+    return EmailCodeOut(required=True, resend_seconds=email_codes.RESEND_SECONDS, expires_minutes=s.email_code_minutes)
+
+
+@router.post("/keep", response_model=TokenResponse)
+def keep_account(data: KeepIn, db: Session = Depends(get_db)):
+    """The account is not deleted after all, and its owner is logged in."""
+    user = _waiting_user(db, data.keep_token)
+    if get_settings().smtp_host:
+        email_codes.check(db, user.email, data.code, "reopen")
+        email_codes.forget(db, user.email)
+    if not closing.undo(db, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, closing.CLOSED)
+    db.refresh(user)
     return TokenResponse(access_token=start_session(db, user), user=UserOut.model_validate(user))
 
 
@@ -110,13 +157,13 @@ def verify_reset_code(data: ResetCodeIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no YATHRA account with this email.")
     email_codes.forget(db, email)
     db.commit()
-    return ResetCodeOut(reset_token=create_reset_token(user))
+    return ResetCodeOut(reset_token=create_step_token(user, "password-reset"))
 
 
 @router.post("/forgot-password/reset", response_model=PasswordResetOut)
 def reset_password(data: PasswordReset, db: Session = Depends(get_db)):
     """Set the new password. Every login made with the old one ends."""
-    user = user_for_reset(db, data.reset_token)
+    user = user_for_step(db, data.reset_token, "password-reset")
     if user is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This password reset has expired. Please start again.")
     _not_closed(db, user)

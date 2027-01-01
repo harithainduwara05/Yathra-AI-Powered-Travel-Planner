@@ -9,7 +9,6 @@ const ProfileContext = createContext(null)
  */
 export function ProfileProvider({ children }) {
   const [preferences, setPreferences] = useState(undefined) // undefined = still loading
-  const [closesAt, setClosesAt] = useState(null) // the account is being closed
   const [destinations, setDestinations] = useState([])
   const [error, setError] = useState('')
   const [errorStatus, setErrorStatus] = useState()
@@ -19,7 +18,6 @@ export function ProfileProvider({ children }) {
     Promise.all([api.profile(), api.destinations()])
       .then(([profile, dests]) => {
         setPreferences(profile.preferences)
-        setClosesAt(profile.closes_at)
         setDestinations(dests)
       })
       .catch((err) => { setError(err.message); setErrorStatus(err.status) })
@@ -39,7 +37,7 @@ export function ProfileProvider({ children }) {
   const placeBySlug = useCallback((slug) => destinations.find((d) => d.slug === slug), [destinations])
 
   return (
-    <ProfileContext.Provider value={{ preferences, destinations, placeBySlug, savePreferences, closesAt, setClosesAt, error, errorStatus, retry }}>
+    <ProfileContext.Provider value={{ preferences, destinations, placeBySlug, savePreferences, error, errorStatus, retry }}>
       {children}
     </ProfileContext.Provider>
   )

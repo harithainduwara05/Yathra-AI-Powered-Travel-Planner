@@ -47,9 +47,18 @@ export function AuthProvider({ children }) {
     return user
   }, [])
 
-  const logout = useCallback(() => {
-    tokenStore.clear()
+  /** Logs in to an account that was waiting to be deleted. */
+  const keepAccount = useCallback(async (keepToken, code) => {
+    const { access_token, user } = await api.keepAccount(keepToken, code)
+    tokenStore.set(access_token)
     setExpired(false)
+    setUser(user)
+  }, [])
+
+  /** `reason` is shown on the login page. Buttons pass their click event, which is no reason. */
+  const logout = useCallback((reason) => {
+    tokenStore.clear()
+    setExpired(typeof reason === 'string' ? reason : false)
     setUser(null)
   }, [])
 
@@ -57,7 +66,7 @@ export function AuthProvider({ children }) {
   const isPartner = user?.role === 'partner'
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, expired, outage, restore, isTraveller, isPartner, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, expired, outage, restore, isTraveller, isPartner, login, register, keepAccount, logout }}>
       {children}
     </AuthContext.Provider>
   )

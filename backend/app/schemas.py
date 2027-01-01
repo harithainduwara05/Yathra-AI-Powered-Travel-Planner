@@ -129,7 +129,6 @@ class PreferencesOut(PreferencesIn):
 class ProfileOut(BaseModel):
     user: UserOut
     preferences: PreferencesOut | None
-    closes_at: datetime | None = None  # set when the user asked to close the account
 
 
 class ProfileUpdate(BaseModel):
@@ -140,8 +139,27 @@ class AccountCode(BaseModel):
     code: str | None = Field(default=None, max_length=10)  # from the email; not needed when the server sends none
 
 
+class DeleteToken(BaseModel):
+    delete_token: str = Field(max_length=1000)
+
+
 class AccountClosing(BaseModel):
-    closes_at: datetime | None
+    closes_at: datetime
+
+
+class KeepToken(BaseModel):
+    keep_token: str = Field(max_length=1000)
+
+
+class KeepIn(KeepToken):
+    code: str | None = Field(default=None, max_length=10)
+
+
+class KeepOffer(KeepToken):
+    """Instead of a login, while the account waits to be deleted."""
+
+    email: EmailStr
+    closes_at: datetime
 
 
 class NotificationOut(BaseModel):

@@ -1,6 +1,7 @@
-"""Closing an account: asked for with a code from the email, done by the server after DAYS, undone with a code until then.
+"""Deleting an account: asked for with a code from the email, done by the server after DAYS.
 
-Closed means nobody can log in any more. No data is removed from the tables; that is for the admins.
+Asking ends every login. Until the DAYS are over, logging in only offers to keep the account (with another code).
+After that nobody can log in any more. No data is removed from the tables; that is for the admins.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -14,7 +15,8 @@ from .dates import SRI_LANKA
 from .models import AccountClosure, User
 
 DAYS = 10
-CLOSED = "This account was closed, so it cannot be used any more."
+CLOSED = "Your account has been deleted."
+WAITING = "Your account is set to be deleted. Log in if you want to keep it."
 
 
 def _aware(d: datetime) -> datetime:
@@ -22,7 +24,7 @@ def _aware(d: datetime) -> datetime:
 
 
 def closes_at(db: Session, user_id: int) -> datetime | None:
-    """When the account closes (or closed); None when nobody asked for it."""
+    """When the account is (or was) deleted; None when nobody asked for it."""
     row = db.get(AccountClosure, user_id, populate_existing=True)
     return row and _aware(row.closes_at)
 
@@ -51,10 +53,10 @@ def request(db: Session, user: User) -> datetime:
         row = AccountClosure(user_id=user.id, requested_at=now, closes_at=now + timedelta(days=DAYS))
         db.add(row)
         db.commit()
-        _email(user, "Your YATHRA account will be closed",
-               f"You asked to close your account. You can change your mind for {DAYS} days: log in and choose "
-               "\"Keep my account\" on your profile. After that it cannot be undone.",
-               [("Closes on", _day(row.closes_at))], ("Keep my account", "/dashboard/profile?tab=security"))
+        _email(user, "Your YATHRA account will be deleted",
+               f"You asked to delete your account. You can change your mind for {DAYS} days: log in and choose "
+               "\"Keep my account\". After that it cannot be undone.",
+               [("Deleted on", _day(row.closes_at))], ("Log in to keep it", "/login"))
     return _aware(row.closes_at)
 
 
@@ -65,7 +67,7 @@ def undo(db: Session, user: User) -> bool:
     db.commit()
     db.expire_all()
     if done:
-        _email(user, "Your YATHRA account stays open", "You chose to keep your account, so it will not be closed.",
+        _email(user, "Your YATHRA account stays", "You chose to keep your account, so it will not be deleted.",
                [], ("Open YATHRA", "/dashboard"))
     return bool(done)
 
@@ -78,5 +80,5 @@ def finish(db: Session) -> None:
     ).all()
     db.commit()
     for user in db.scalars(select(User).where(User.id.in_(ids))).all():
-        _email(user, "Your YATHRA account is closed", "Your account is now closed, as you asked. You can no longer log in to it.",
+        _email(user, "Your YATHRA account has been deleted", "Your account has been deleted, as you asked. You can no longer log in to it.",
                [], ("Visit YATHRA", "/"))
