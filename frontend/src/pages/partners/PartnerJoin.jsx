@@ -9,7 +9,7 @@ import PhotoUpload from '../../components/partners/PhotoUpload'
 import ServiceFields from '../../components/partners/ServiceFields'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
-import { PasswordRules } from '../../components/ui/AuthBits'
+import { LegalLink, PasswordRules } from '../../components/ui/AuthBits'
 import Input, { Checkbox } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/States'
 import { useAuth } from '../../context/AuthContext'
@@ -95,7 +95,7 @@ function Account() {
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="new-password" placeholder="Min. 8 characters" required maxLength={72} value={form.password} onChange={onChange} />
         <PasswordRules value={form.password} />
-        <Checkbox name="terms" checked={form.terms} onChange={onChange}>I agree to the Terms of Service and Privacy Policy.</Checkbox>
+        <Checkbox name="terms" checked={form.terms} onChange={onChange}>I agree to the <LegalLink to="/terms">Terms of Service</LegalLink> and <LegalLink to="/privacy">Privacy Policy</LegalLink>.</Checkbox>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : <>Continue<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}</Button>
       </form>

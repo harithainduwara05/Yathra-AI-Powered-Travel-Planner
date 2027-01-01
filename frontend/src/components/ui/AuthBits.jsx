@@ -18,3 +18,8 @@ export function PasswordRules({ value }) {
     </ul>
   )
 }
+
+/** Opens in a new tab, so a half-filled form is not lost. */
+export function LegalLink({ to, children }) {
+  return <a href={to} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">{children}</a>
+}

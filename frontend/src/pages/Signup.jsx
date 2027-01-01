@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
 import EmailCode, { useEmailCode } from '../components/EmailCode'
 import Button from '../components/ui/Button'
-import { PasswordRules } from '../components/ui/AuthBits'
+import { LegalLink, PasswordRules } from '../components/ui/AuthBits'
 import Input, { Checkbox } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
 import { passwordProblem } from '../lib/password'
@@ -76,8 +76,7 @@ export default function Signup() {
         <PasswordRules value={form.password} />
         <div>
           <Checkbox name="terms" checked={form.terms} onChange={onChange}>
-            I agree to the <a href="#" className="font-semibold text-brand-700 hover:underline">Terms of Service</a> and{' '}
-            <a href="#" className="font-semibold text-brand-700 hover:underline">Privacy Policy</a>.
+            I agree to the <LegalLink to="/terms">Terms of Service</LegalLink> and <LegalLink to="/privacy">Privacy Policy</LegalLink>.
           </Checkbox>
           {errors.terms && <p className="mt-1.5 text-xs font-medium text-rose-600">{errors.terms}</p>}
         </div>

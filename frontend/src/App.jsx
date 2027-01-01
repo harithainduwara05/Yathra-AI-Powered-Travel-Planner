@@ -24,6 +24,7 @@ import Signup from './pages/Signup'
 // The partner site loads only when someone opens /partners
 const PartnerLanding = lazy(() => import('./pages/partners/PartnerLanding'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const Legal = lazy(() => import('./pages/Legal'))
 const PartnerJoin = lazy(() => import('./pages/partners/PartnerJoin'))
 const PartnerLayout = lazy(() => import('./components/partners/PartnerLayout'))
 const PartnerOverview = lazy(() => import('./pages/partners/PartnerOverview'))
@@ -75,6 +76,8 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<Suspense fallback={<Spinner full />}><ForgotPassword /></Suspense>} />
+            <Route path="/terms" element={<Suspense fallback={<Spinner full />}><Legal page="terms" /></Suspense>} />
+            <Route path="/privacy" element={<Suspense fallback={<Spinner full />}><Legal page="privacy" /></Suspense>} />
             <Route path="/register" element={<Navigate to="/signup" replace />} />
             <Route element={<SignedIn />}>
               <Route path="/onboarding" element={<Onboarding />} />

@@ -89,6 +89,10 @@ export default function Footer({
       <div className="relative border-t border-white/10">
         <div className="container-page flex flex-col items-center justify-between gap-3 py-6 text-xs text-white/50 sm:flex-row">
           <p>© {YEAR} YATHRA. All rights reserved.</p>
+          <p className="flex gap-5">
+            <Link to="/terms" className="hover:text-white">Terms of Service</Link>
+            <Link to="/privacy" className="hover:text-white">Privacy Policy</Link>
+          </p>
           <p>
             Photos from{' '}
             <a href="/images/CREDITS.md" className="underline decoration-white/30 underline-offset-2 hover:text-white">

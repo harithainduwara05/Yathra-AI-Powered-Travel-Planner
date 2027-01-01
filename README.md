@@ -59,6 +59,7 @@ _Last updated: 2027-01-01_
 | Email code when signing up | 🟡 Done for travellers and partners, works locally with Gmail; the live server still needs the `SMTP_*` settings in its `.env` (section 5), until then it asks for no code |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
 | Forgot password (`/forgot-password`, `/partners/forgot-password`) | ✅ Done: email, 6-digit code, new password; needs the `SMTP_*` settings |
+| Terms of Service and Privacy Policy (`/terms`, `/privacy`) | 🟡 Written to match what the app does; not checked by a lawyer |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
 | Trip feasibility check | ✅ Done: warns when a day has too much driving and offers one-click fixes (more days, fewer places); also given to the AI planner and YATHRA AI chat |
 | YATHRA AI chat (side panel on every dashboard page, `POST /api/chat`) | ✅ Done: LLM with tools (destinations, weather, cost model, my trips, save trip); text and voice (English/Sinhala) |
@@ -672,13 +673,14 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
 
-### 2027-01-01: Forgot password and stronger passwords
+### 2027-01-01: Forgot password, stronger passwords, terms and privacy pages
 - **Forgot password** for travellers and partners: email, code, new password (`pages/ForgotPassword.jsx`, `routers/auth.py`).
   It uses the sign-up code rules; a code only works for what it was sent for.
 - **Changing or resetting a password ends every other login** (`security.py`). Logins from before this version also end,
   so everyone logs in once more after the deploy.
 - **New passwords** need 8 characters, an uppercase and a lowercase letter, with a live checklist in every form.
-- **Verified:** 85 backend tests (8 new); both reset flows, the profile page, and sign-up in headless
+- **Added** `/terms` and `/privacy` (`pages/Legal.jsx`), linked from both sign-up forms and the footer.
+- **Verified:** 85 backend tests (8 new); both reset flows, the profile page, sign-up and the legal pages in headless
   Chrome (desktop and phone) with a stand-in for the email service; lint and build clean.
 - **Known problem, not fixed:** asking for the same trip's plan twice at the same moment gives one `500`.
 
