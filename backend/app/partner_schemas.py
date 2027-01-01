@@ -145,6 +145,22 @@ class BookingIn(_Trimmed):
     message: str = Field(default="", max_length=1000)
 
 
+class CancelIn(_Trimmed):
+    reason: str = Field(default="", max_length=1000)
+
+
+class CancellationReply(_Trimmed):
+    approve: bool
+    reply: str = Field(default="", max_length=1000)
+
+
+class CancellationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    status: str  # open | approved | refused
+    reason: str
+    reply: str
+
+
 class BookingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -163,6 +179,7 @@ class BookingOut(BaseModel):
     status: str
     reply: str
     created_at: datetime
+    cancellation: CancellationOut | None = None
 
 
 class PartnerBookingOut(BookingOut):

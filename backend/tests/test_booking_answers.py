@@ -19,7 +19,7 @@ from app.config import get_settings  # noqa: E402
 from app.database import Base  # noqa: E402
 from app.dates import today  # noqa: E402
 from app.models import PartnerBooking, PartnerBusiness, PartnerService, User  # noqa: E402
-from app.partner_schemas import BookingReply  # noqa: E402
+from app.partner_schemas import BookingReply, CancelIn, CancellationReply  # noqa: E402
 from app.routers import bookings, notifications, partners  # noqa: E402
 
 
@@ -122,6 +122,62 @@ class BookingAnswerTests(unittest.TestCase):
             self.db.refresh(b)
         self.assertEqual([old.status, same_day.status, done.status], ["expired", "pending", "accepted"])
         self.assertEqual((self.bell()["unread"], self.sent.call_count), (1, 1))
+
+    # ---- cancelling ----
+
+    def cancel(self, b, reason="", who=None):
+        return bookings.cancel_booking(b.id, CancelIn(reason=reason), user=who or self.ann, db=self.db)
+
+    def answer(self, b, approve, reply="", who=None):
+        return partners.answer_cancellation(b.id, CancellationReply(approve=approve, reply=reply), user=who or self.owner, db=self.db)
+
+    def status(self, b):
+        self.db.refresh(b)
+        return b.status
+
+    def test_a_request_without_an_answer_is_cancelled_at_once(self):
+        b = self.book()
+        self.fails(404, self.cancel, b, who=self.other)
+        self.assertEqual(self.cancel(b, "Plans changed").status, "cancelled")
+        msg, text, _ = self.mail()
+        self.assertEqual(msg["To"], "owner@example.com")
+        self.assertIn("Plans changed", text)
+        self.assertIn("/partners/dashboard/bookings", text)
+        self.fails(409, self.reply, b, "accepted")
+        self.fails(409, self.cancel, b)
+
+    def test_an_accepted_booking_needs_the_partner(self):
+        b = self.book(5, "accepted")
+        out = self.cancel(b, "I am ill")
+        self.assertEqual((out.status, out.cancellation.status), ("accepted", "open"))
+        self.assertEqual((self.mail()[0]["To"], self.mail()[0]["Subject"]), ("owner@example.com", "A traveller wants to cancel: Ann"))
+        self.fails(409, self.cancel, b)  # asking twice does not send more email
+        seen = partners.business_bookings(self.shop.id, user=self.owner, db=self.db)[0]
+        self.assertEqual(seen.cancellation.reason, "I am ill")
+
+        self.fails(422, self.answer, b, False)
+        self.fails(404, self.answer, b, True, who=self.ann)
+        self.assertEqual(self.answer(b, False, "Too late to fill the room").status, "accepted")
+        self.assertEqual(self.bell()["items"][0].kind, "booking-kept")
+        self.assertIn("Too late to fill the room", self.mail()[1])
+        self.fails(409, self.answer, b, True)  # nothing open any more
+
+        self.cancel(b)  # they may ask again
+        self.assertEqual(self.answer(b, True, "Get well soon").status, "cancelled")
+        self.assertEqual((self.mail()[0]["To"], self.bell()["items"][0].kind), ("ann@example.com", "booking-cancelled"))
+        mine = bookings.my_bookings(user=self.ann, db=self.db)[0]
+        self.assertEqual((mine.status, mine.cancellation.status, mine.cancellation.reply), ("cancelled", "approved", "Get well soon"))
+
+    def test_the_place_is_held_until_the_partner_agrees(self):
+        b = self.book(5, "accepted")
+        self.cancel(b)
+        second = self.book(5, who=self.other)
+        self.assertIn("full", self.fails(409, self.reply, second, "accepted"))
+        self.answer(b, True)
+        self.reply(second, "accepted")
+
+    def test_a_booking_that_started_cannot_be_cancelled(self):
+        self.assertIn("started", self.fails(409, self.cancel, self.book(0, "accepted")))
 
     def test_reading_keeps_newer_ones_unread(self):
         self.reply(self.book(), "accepted")

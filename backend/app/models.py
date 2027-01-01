@@ -178,6 +178,18 @@ class PartnerBooking(Base):
     )
 
 
+class BookingCancellation(Base):
+    """A traveller asked to cancel a booking the partner had accepted. The booking stays until the partner agrees."""
+
+    __tablename__ = "booking_cancellations"
+
+    booking_id: Mapped[int] = mapped_column(ForeignKey("partner_bookings.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | approved | refused
+    reason: Mapped[str] = mapped_column(Text, default="")  # from the traveller
+    reply: Mapped[str] = mapped_column(Text, default="")  # from the partner
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class PartnerRecommendation(Base):
     """Which services the current plan of a trip uses, so partners can see when the AI picks them."""
 
@@ -215,7 +227,7 @@ class Notification(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(30))  # booking-accepted | booking-declined | booking-expired
+    kind: Mapped[str] = mapped_column(String(30))  # see booking_news.TRAVELLER
     title: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text, default="")
     link: Mapped[str] = mapped_column(String(200), default="")

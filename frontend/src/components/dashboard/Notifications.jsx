@@ -7,6 +7,8 @@ const REFRESH_MS = 30_000
 const LOOKS = {
   'booking-accepted': { icon: CalendarCheck, cls: 'bg-brand-50 text-brand-700' },
   'booking-declined': { icon: CalendarX, cls: 'bg-rose-50 text-rose-700' },
+  'booking-cancelled': { icon: CalendarX, cls: 'bg-slate-100 text-slate-700' },
+  'booking-kept': { icon: CalendarCheck, cls: 'bg-amber-50 text-amber-700' },
   'booking-expired': { icon: CalendarClock, cls: 'bg-amber-50 text-amber-700' },
 }
 

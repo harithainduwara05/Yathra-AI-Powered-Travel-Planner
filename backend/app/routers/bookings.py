@@ -1,26 +1,27 @@
 """The traveller's side of partner bookings: ask, list, cancel and rate. The partner answers in routers/partners.py."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import booking_news, reviews
 from ..availability import Availability, open_on, price, units_needed
 from ..database import get_db
 from ..dates import today
-from ..models import PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, Trip, User
-from ..partner_schemas import BookingIn, ReviewIn, TravellerBookingOut
+from ..models import BookingCancellation, PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, Trip, User
+from ..partner_schemas import BookingIn, CancelIn, ReviewIn, TravellerBookingOut
 from ..security import require_traveller
 
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 
 
-EXTRA = ("business_name", "reviewable", "review_rating", "review_comment")
+EXTRA = ("cancellation", "business_name", "reviewable", "review_rating", "review_comment")
 
 
-def _out(b: PartnerBooking, name: str, review: PartnerReview | None = None) -> TravellerBookingOut:
+def _out(b: PartnerBooking, name: str, review: PartnerReview | None = None, cancellation: BookingCancellation | None = None) -> TravellerBookingOut:
     return TravellerBookingOut(
         **{k: getattr(b, k) for k in TravellerBookingOut.model_fields if k not in EXTRA},
+        cancellation=cancellation,
         business_name=name, reviewable=reviews.reviewable(b),
         review_rating=review.rating if review else None, review_comment=review.comment if review else "",
     )
@@ -29,11 +30,12 @@ def _out(b: PartnerBooking, name: str, review: PartnerReview | None = None) -> T
 @router.get("", response_model=list[TravellerBookingOut])
 def my_bookings(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     booking_news.close_unanswered(db, PartnerBooking.traveller_id == user.id)
-    rows = db.execute(select(PartnerBooking, PartnerBusiness.name, PartnerReview)
+    rows = db.execute(select(PartnerBooking, PartnerBusiness.name, PartnerReview, BookingCancellation)
                       .join(PartnerBusiness, PartnerBusiness.id == PartnerBooking.business_id)
                       .outerjoin(PartnerReview, PartnerReview.booking_id == PartnerBooking.id)
+                      .outerjoin(BookingCancellation, BookingCancellation.booking_id == PartnerBooking.id)
                       .where(PartnerBooking.traveller_id == user.id).order_by(PartnerBooking.id.desc())).all()
-    return [_out(b, name, r) for b, name, r in rows]
+    return [_out(b, name, r, c) for b, name, r, c in rows]
 
 
 @router.post("", response_model=TravellerBookingOut, status_code=status.HTTP_201_CREATED)
@@ -78,16 +80,37 @@ def request_booking(data: BookingIn, user: User = Depends(require_traveller), db
 
 
 @router.post("/{booking_id}/cancel", response_model=TravellerBookingOut)
-def cancel_booking(booking_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+def cancel_booking(booking_id: int, data: CancelIn | None = None, user: User = Depends(require_traveller),
+                   db: Session = Depends(get_db)):
+    """A request without an answer is cancelled at once. One the partner accepted is only cancelled when they agree."""
     booking = db.get(PartnerBooking, booking_id)
     if booking is None or booking.traveller_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
-    if booking.status not in ("pending", "accepted"):
+    reason = data.reason if data else ""
+    asked = db.get(BookingCancellation, booking.id)
+    if booking.status == "pending":
+        # Only if the partner has not accepted it at this very moment
+        done = db.execute(update(PartnerBooking).where(PartnerBooking.id == booking.id, PartnerBooking.status == "pending")
+                          .values(status="cancelled").execution_options(synchronize_session=False)).rowcount
+        db.commit()
+        db.refresh(booking)
+        if not done:
+            raise HTTPException(status.HTTP_409_CONFLICT, "The business has just answered. Please look at the booking again.")
+        booking_news.tell_partner(db, booking, "withdrawn", reason)
+    elif booking.status == "accepted":
+        if booking.start_date <= today():
+            raise HTTPException(status.HTTP_409_CONFLICT, "This booking has already started. Please call the business.")
+        if asked and asked.status == "open":
+            raise HTTPException(status.HTTP_409_CONFLICT, "You already asked to cancel. The business has not answered yet.")
+        if asked is None:
+            asked = BookingCancellation(booking_id=booking.id)
+            db.add(asked)
+        asked.status, asked.reason, asked.reply = "open", reason, ""
+        db.commit()
+        booking_news.tell_partner(db, booking, "cancel-asked", reason)
+    else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"This booking is already {booking.status}")
-    booking.status = "cancelled"
-    db.commit()
-    db.refresh(booking)
-    return _out(booking, db.get(PartnerBusiness, booking.business_id).name)
+    return _out(booking, db.get(PartnerBusiness, booking.business_id).name, cancellation=asked)
 
 
 @router.put("/{booking_id}/review", response_model=TravellerBookingOut)
@@ -107,4 +130,4 @@ def review_booking(booking_id: int, data: ReviewIn, user: User = Depends(require
         review.rating, review.comment = data.rating, data.comment
     db.commit()
     db.refresh(review)
-    return _out(booking, db.get(PartnerBusiness, booking.business_id).name, review)
+    return _out(booking, db.get(PartnerBusiness, booking.business_id).name, review, db.get(BookingCancellation, booking.id))

@@ -6,7 +6,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .. import booking_news, reviews
@@ -16,11 +16,12 @@ from ..config import get_settings
 from ..database import get_db
 from ..dates import today
 from ..models import (
-    PartnerBlock, PartnerBooking, PartnerBusiness, PartnerRecommendation, PartnerReview, PartnerService, User,
+    BookingCancellation, PartnerBlock, PartnerBooking, PartnerBusiness, PartnerRecommendation, PartnerReview,
+    PartnerService, User,
 )
 from ..partner_schemas import (
-    BlockIn, BlockOut, BookingReply, BusinessCreate, BusinessIn, BusinessOut, NearestPlace, PartnerBookingOut,
-    RatingOut, ReviewOut, ServiceIn, ServiceOut,
+    BlockIn, BlockOut, BookingReply, BusinessCreate, BusinessIn, BusinessOut, CancellationReply, NearestPlace,
+    PartnerBookingOut, RatingOut, ReviewOut, ServiceIn, ServiceOut,
 )
 from ..planner.partners import MATCH_RADIUS_KM, nearest_destination
 from ..security import require_partner
@@ -240,18 +241,20 @@ def unblock_dates(block_id: int, user: User = Depends(require_partner), db: Sess
 
 # ---------- Bookings ----------
 
-def _booking_out(b: PartnerBooking, name: str) -> PartnerBookingOut:
-    return PartnerBookingOut(**{k: getattr(b, k) for k in PartnerBookingOut.model_fields if k != "traveller_name"},
-                             traveller_name=name)
+def _booking_out(b: PartnerBooking, name: str, cancellation: BookingCancellation | None = None) -> PartnerBookingOut:
+    extra = ("traveller_name", "cancellation")
+    return PartnerBookingOut(**{k: getattr(b, k) for k in PartnerBookingOut.model_fields if k not in extra},
+                             traveller_name=name, cancellation=cancellation)
 
 
 @router.get("/businesses/{business_id}/bookings", response_model=list[PartnerBookingOut])
 def business_bookings(business_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     b = _own_business(business_id, user, db)
     booking_news.close_unanswered(db, PartnerBooking.business_id == b.id)
-    rows = db.execute(select(PartnerBooking, User.full_name).join(User, User.id == PartnerBooking.traveller_id)
+    rows = db.execute(select(PartnerBooking, User.full_name, BookingCancellation).join(User, User.id == PartnerBooking.traveller_id)
+                      .outerjoin(BookingCancellation, BookingCancellation.booking_id == PartnerBooking.id)
                       .where(PartnerBooking.business_id == b.id).order_by(PartnerBooking.id.desc())).all()
-    return [_booking_out(x, name) for x, name in rows]
+    return [_booking_out(x, name, c) for x, name, c in rows]
 
 
 @router.get("/businesses/{business_id}/reviews", response_model=list[ReviewOut])
@@ -284,8 +287,37 @@ def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(r
             raise HTTPException(status.HTTP_409_CONFLICT, "Those dates are full or blocked, so this cannot be accepted")
     elif not data.reply:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please give a reason, so the traveller knows why")
-    booking.status, booking.reply = data.status, data.reply
+    # Only if the traveller has not cancelled it at this very moment
+    done = db.execute(update(PartnerBooking).where(PartnerBooking.id == booking.id, PartnerBooking.status == "pending")
+                      .values(status=data.status, reply=data.reply).execution_options(synchronize_session=False)).rowcount
     db.commit()
-    booking_news.answered(db, booking)
+    db.refresh(booking)
+    if not done:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This request is already {booking.status}")
+    booking_news.tell_traveller(db, booking, booking.status, booking.reply)
     db.refresh(booking)
     return _booking_out(booking, db.get(User, booking.traveller_id).full_name)
+
+
+@router.post("/bookings/{booking_id}/cancellation", response_model=PartnerBookingOut)
+def answer_cancellation(booking_id: int, data: CancellationReply, user: User = Depends(require_partner), db: Session = Depends(get_db)):
+    """The traveller asked to cancel a booking you accepted: agree, or keep it and say why."""
+    booking = db.get(PartnerBooking, booking_id)
+    if booking is None:
+        raise _not_found("Booking")
+    _own_business(booking.business_id, user, db)
+    if not data.approve and not data.reply:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please give a reason, so the traveller knows why")
+    done = db.execute(update(BookingCancellation)
+                      .where(BookingCancellation.booking_id == booking.id, BookingCancellation.status == "open")
+                      .values(status="approved" if data.approve else "refused", reply=data.reply)
+                      .execution_options(synchronize_session=False)).rowcount
+    if not done:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is no open cancellation for this booking")
+    if data.approve:
+        booking.status = "cancelled"
+    db.commit()
+    db.refresh(booking)
+    booking_news.tell_traveller(db, booking, "cancelled" if data.approve else "kept", data.reply)
+    return _booking_out(booking, db.get(User, booking.traveller_id).full_name,
+                        db.get(BookingCancellation, booking.id, populate_existing=True))

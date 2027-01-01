@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
+import { needsAnswer } from '../lib/partners'
 
 const PartnerContext = createContext(null)
 const REFRESH_MS = 60_000 // how often new booking requests are looked for while the page is open
@@ -47,19 +48,18 @@ export function PartnerProvider({ children }) {
     return () => { live = false; clearInterval(timer) }
   }, [id])
 
-  const reply = useCallback(async (bookingId, payload) => {
-    const saved = await api.replyBooking(bookingId, payload)
-    setInbox((x) => ({ ...x, bookings: x.bookings?.map((b) => (b.id === saved.id ? saved : b)) }))
-  }, [])
+  const keep = useCallback((saved) => setInbox((x) => ({ ...x, bookings: x.bookings?.map((b) => (b.id === saved.id ? saved : b)) })), [])
+  const reply = useCallback(async (id, payload) => keep(await api.replyBooking(id, payload)), [keep])
+  const answerCancellation = useCallback(async (id, payload) => keep(await api.answerCancellation(id, payload)), [keep])
 
   const value = useMemo(() => {
     const current = inbox.id === id ? inbox : {} // never show another business's bookings while switching
     return {
-      businesses, business, destinations, error, errorStatus, reload, select, reply,
+      businesses, business, destinations, error, errorStatus, reload, select, reply, answerCancellation,
       bookings: current.bookings, bookingsError: current.error ?? '',
-      waiting: (current.bookings ?? []).filter((b) => b.status === 'pending').length,
+      waiting: (current.bookings ?? []).filter(needsAnswer).length,
     }
-  }, [businesses, business, destinations, error, errorStatus, reload, select, reply, inbox, id])
+  }, [businesses, business, destinations, error, errorStatus, reload, select, reply, answerCancellation, inbox, id])
   return <PartnerContext.Provider value={value}>{children}</PartnerContext.Provider>
 }
 

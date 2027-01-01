@@ -1,7 +1,7 @@
-"""Tells a traveller what happened to a booking request: a notification on the site and an email.
+"""Tells people what happened to a booking: the traveller on the site and by email, the partner by email.
+Also closes requests that the partner did not answer before the start date.
 
-Called after the booking itself is saved. The email goes out in the background, so a mail problem never
-stops a partner's answer.
+Called after the booking itself is saved. Emails go out in the background, so a mail problem never stops an answer.
 """
 
 from sqlalchemy import select, update
@@ -12,36 +12,49 @@ from .config import get_settings
 from .dates import today
 from .models import Notification, PartnerBooking, PartnerBusiness, User
 
-# status: (title, first sentence of the email); {name} is the business
-TEXTS = {
-    "accepted": ("Booking confirmed", "Good news: {name} accepted your booking."),
-    "declined": ("Booking not accepted", "{name} could not accept your booking request."),
-    "expired": ("No reply to your booking", "{name} did not answer before your start date, so the request is closed."),
+# kind: (title, first sentence, name of the quoted words); {name} is the business
+TRAVELLER = {
+    "accepted": ("Booking confirmed", "Good news: {name} accepted your booking.", "Message"),
+    "declined": ("Booking not accepted", "{name} could not accept your booking request.", "Reason"),
+    "expired": ("No reply to your booking", "{name} did not answer before your start date, so the request is closed.", ""),
+    "cancelled": ("Booking cancelled", "{name} agreed to cancel your booking.", "Message"),
+    "kept": ("Cancellation not accepted", "{name} did not agree to cancel, so your booking stays in place.", "Reason"),
+}
+# {name} is the traveller
+PARTNER = {
+    "withdrawn": ("Booking request cancelled", "{name} cancelled this booking request. You do not need to do anything."),
+    "cancel-asked": ("A traveller wants to cancel", "{name} asks to cancel a booking you accepted. It stays in place until you agree."),
 }
 
 
-def _dates(b: PartnerBooking) -> str:
-    start, end = (f"{d.day} {d:%b %Y}" for d in (b.start_date, b.end_date))
-    return start if start == end else f"{start} to {end}"
+def _email(booking: PartnerBooking, to: User, title: str, subject: str, sentence: str, quote: tuple[str, str], page: str) -> None:
+    start, end = (f"{d.day} {d:%b %Y}" for d in (booking.start_date, booking.end_date))
+    mailer.send_notice(
+        to.email, f"{title}: {subject}", f"Hello {to.full_name},", sentence,
+        facts=[("Service", booking.service_name), ("Dates", start if start == end else f"{start} to {end}"),
+               ("Guests", str(booking.guests)), ("Total", f"LKR {booking.total_lkr:,} (paid to the business directly)")],
+        quote=quote, button=("See your bookings", get_settings().site_url.rstrip("/") + page))
 
 
-def answered(db: Session, booking: PartnerBooking) -> None:
-    """Adds the notification and commits, then emails the traveller."""
+def tell_traveller(db: Session, booking: PartnerBooking, kind: str, words: str = "") -> None:
+    """Adds the notification and commits, then emails. `words` is what the partner wrote."""
     name = db.scalar(select(PartnerBusiness.name).where(PartnerBusiness.id == booking.business_id))
     traveller = db.get(User, booking.traveller_id)
-    title, sentence = TEXTS[booking.status]
+    title, sentence, label = TRAVELLER[kind]
     sentence = sentence.format(name=name)
-    note = f"{sentence} {'Reason' if booking.status == 'declined' else 'Message'}: {booking.reply}" if booking.reply else sentence
-    db.add(Notification(user_id=traveller.id, kind=f"booking-{booking.status}", title=title, body=note,
+    db.add(Notification(user_id=traveller.id, kind=f"booking-{kind}", title=title,
+                        body=f"{sentence} {label}: {words}" if words else sentence,
                         link=f"/dashboard/bookings#booking-{booking.id}"))
     db.commit()
-    mailer.send_notice(
-        traveller.email, f"{title}: {name}", f"Hello {traveller.full_name},", sentence,
-        facts=[("Service", booking.service_name), ("Dates", _dates(booking)), ("Guests", str(booking.guests)),
-               ("Total", f"LKR {booking.total_lkr:,} (paid to the business directly)")],
-        quote=("Reason" if booking.status == "declined" else f"Message from {name}", booking.reply),
-        button=("See your bookings", f"{get_settings().site_url.rstrip('/')}/dashboard/bookings"),
-    )
+    _email(booking, traveller, title, name, sentence, (label, words), "/dashboard/bookings")
+
+
+def tell_partner(db: Session, booking: PartnerBooking, kind: str, words: str = "") -> None:
+    owner = db.scalar(select(User).join(PartnerBusiness, PartnerBusiness.user_id == User.id)
+                      .where(PartnerBusiness.id == booking.business_id))
+    name = db.get(User, booking.traveller_id).full_name
+    title, sentence = PARTNER[kind]
+    _email(booking, owner, title, name, sentence.format(name=name), ("Reason", words), "/partners/dashboard/bookings")
 
 
 def close_unanswered(db: Session, *where) -> None:
@@ -55,4 +68,4 @@ def close_unanswered(db: Session, *where) -> None:
         # populate_existing: rows this session read before the update are out of date
         closed = select(PartnerBooking).where(PartnerBooking.id.in_(ids)).execution_options(populate_existing=True)
         for booking in db.scalars(closed).all():
-            answered(db, booking)
+            tell_traveller(db, booking, "expired")

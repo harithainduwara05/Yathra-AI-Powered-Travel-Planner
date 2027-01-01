@@ -76,7 +76,7 @@ export default function PartnerOverview() {
 
   const today = todayISO()
   const category = categoryOf(business.category)
-  const pending = bookings.filter((b) => b.status === 'pending')
+  const pending = bookings.filter(needsAnswer)
   const ahead = bookings.filter((b) => b.status === 'accepted' && b.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))
 
   return (

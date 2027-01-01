@@ -6,6 +6,7 @@ import PlaceDrawer from '../../components/places/PlaceDrawer'
 import ReviewForm from '../../components/places/ReviewForm'
 import { Stars } from '../../components/places/Stars'
 import Button from '../../components/ui/Button'
+import { Textarea } from '../../components/ui/Field'
 import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
 import { api } from '../../lib/api'
@@ -19,14 +20,16 @@ function BookingItem({ booking: b, marked, onChange, onOpen }) {
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [reason, setReason] = useState('')
   const st = MY_BOOKING_STATUS[b.status]
-  const canCancel = ['pending', 'accepted'].includes(b.status) && b.start_date > todayISO()
+  const asked = b.cancellation
+  const canCancel = asked?.status !== 'open' && ['pending', 'accepted'].includes(b.status) && b.start_date > todayISO()
 
   async function cancel() {
     setBusy(true)
     setError('')
     try {
-      onChange(await api.cancelBooking(b.id))
+      onChange(await api.cancelBooking(b.id, reason))
       setConfirm(false)
     } catch (err) {
       setError(err.message)
@@ -57,6 +60,9 @@ function BookingItem({ booking: b, marked, onChange, onOpen }) {
         </p>
       )}
       {b.status === 'expired' && <p className="mt-3 text-sm text-ink-soft">{b.business_name} did not answer before your start date, so this request is closed.</p>}
+      {asked?.status === 'open' && b.end_date >= todayISO() && <p role="status" className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-sm text-amber-900">You asked to cancel. Your booking stays in place until {b.business_name} agrees.</p>}
+      {asked?.status === 'refused' && b.status === 'accepted' && <p className="mt-3 break-words rounded-2xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-sm text-rose-800">{b.business_name} did not agree to cancel. <b>Reason:</b> {asked.reply}</p>}
+      {asked?.status === 'approved' && asked.reply && <p className="mt-3 break-words text-sm text-ink-soft"><b className="text-ink">{b.business_name}:</b> {asked.reply}</p>}
       {['declined', 'expired'].includes(b.status) && (
         <div className="mt-4"><Button size="sm" variant="outline" to={b.trip_id ? `/dashboard/trips/${b.trip_id}` : '/dashboard/trips'}><Search className="h-4 w-4" />Find another place</Button></div>
       )}
@@ -84,12 +90,17 @@ function BookingItem({ booking: b, marked, onChange, onOpen }) {
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink/5 pt-4">
           {confirm ? (
             <>
-              <span className="text-sm font-semibold text-ink">Cancel this booking?</span>
+              <span className="w-full text-sm font-semibold text-ink">
+                {b.status === 'accepted' ? `${b.business_name} accepted this booking, so they must agree before it is cancelled.` : 'Cancel this request?'}
+              </span>
+              {b.status === 'accepted' && (
+                <div className="w-full"><Textarea label="Why do you want to cancel? (optional)" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+              )}
               <Button size="sm" variant="glass" onClick={() => setConfirm(false)} disabled={busy}>Keep it</Button>
-              <Button size="sm" onClick={cancel} disabled={busy} className="!from-rose-600 !to-rose-500 !shadow-none">{busy ? 'Cancelling…' : 'Cancel booking'}</Button>
+              <Button size="sm" onClick={cancel} disabled={busy} className="!from-rose-600 !to-rose-500 !shadow-none">{busy ? 'Please wait…' : b.status === 'accepted' ? 'Ask to cancel' : 'Yes, cancel it'}</Button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirm(true)} className="text-sm font-bold text-ink-muted hover:text-rose-600">Cancel booking</button>
+            <button type="button" onClick={() => setConfirm(true)} className="text-sm font-bold text-ink-muted hover:text-rose-600">{b.status === 'accepted' ? 'Ask to cancel' : 'Cancel request'}</button>
           )}
         </div>
       )}

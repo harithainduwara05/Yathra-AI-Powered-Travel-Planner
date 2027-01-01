@@ -103,7 +103,8 @@ export const api = {
 
   myBookings: () => request('/api/bookings', { auth: true }),
   requestBooking: (payload) => request('/api/bookings', { method: 'POST', body: payload, auth: true }),
-  cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: 'POST', auth: true }),
+  /** Cancels a request at once; asks the partner when they had accepted it. */
+  cancelBooking: (id, reason = '') => request(`/api/bookings/${id}/cancel`, { method: 'POST', body: { reason }, auth: true }),
   reviewBooking: (id, payload) => request(`/api/bookings/${id}/review`, { method: 'PUT', body: payload, auth: true }),
 
   notifications: () => request('/api/notifications', { auth: true }),
@@ -123,6 +124,7 @@ export const api = {
   unblockDates: (id) => request(`/api/partners/blocks/${id}`, { method: 'DELETE', auth: true }),
   partnerBookings: (businessId) => request(`/api/partners/businesses/${businessId}/bookings`, { auth: true }),
   replyBooking: (id, payload) => request(`/api/partners/bookings/${id}/reply`, { method: 'POST', body: payload, auth: true }),
+  answerCancellation: (id, payload) => request(`/api/partners/bookings/${id}/cancellation`, { method: 'POST', body: payload, auth: true }),
   partnerReviews: (businessId) => request(`/api/partners/businesses/${businessId}/reviews`, { auth: true }),
   uploadPartnerImage: (file) => {
     const body = new FormData()

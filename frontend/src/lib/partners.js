@@ -1,5 +1,6 @@
 // Labels and helpers of the partner site.
 // Categories, units, features and languages must match backend/app/catalog.py.
+import { todayISO } from './travel'
 import { BedDouble, Camera, Car, Compass, Flower2, Tent, Utensils } from 'lucide-react'
 
 const COMFORT = ['wifi', 'air_conditioning', 'hot_water', 'parking', 'pool', 'breakfast', 'kitchen', 'scenic_view', 'family_friendly', 'wheelchair_access', 'pet_friendly']
@@ -74,6 +75,10 @@ export const PARTNER_LANGUAGES = [
 ].map(([value, label]) => ({ value, label }))
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, value) => ({ value, label }))
+
+/** The traveller asks to cancel a booking that is not over yet. */
+export const isCancelling = (b) => b.cancellation?.status === 'open' && b.end_date >= todayISO()
+export const needsAnswer = (b) => b.status === 'pending' || isCancelling(b)
 
 export const BOOKING_STATUS = {
   pending: { label: 'Waiting for you', cls: 'bg-amber-50 text-amber-700 border-amber-200' },

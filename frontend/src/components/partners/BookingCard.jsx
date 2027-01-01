@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CalendarDays, Check, MessageCircle, Phone, Users, Wallet, X } from 'lucide-react'
 import { usePartner } from '../../context/PartnerContext'
-import { BOOKING_STATUS } from '../../lib/partners'
+import { BOOKING_STATUS, isCancelling } from '../../lib/partners'
 import { formatLKR, formatRange, initials } from '../../lib/travel'
 import { Alert } from '../AuthLayout'
 import Button from '../ui/Button'
@@ -15,19 +15,23 @@ const whatsappUrl = (phone) => `https://wa.me/${phone.replace(/\D/g, '').replace
 const REASONS = ['We are full on those dates', 'We are closed on those dates', 'Your group is too big for us']
 
 export default function BookingCard({ booking: b }) {
-  const { reply } = usePartner()
-  const [answer, setAnswer] = useState(null) // 'accepted' | 'declined' while writing the reply
+  const { reply, answerCancellation } = usePartner()
+  const [answer, setAnswer] = useState(null) // while writing the reply: 'accepted' | 'declined', or 'cancel' | 'keep' for a cancellation
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const status = BOOKING_STATUS[b.status]
+  const cancelling = isCancelling(b)
+  const needsReason = answer === 'declined' || answer === 'keep'
 
   async function send() {
     setBusy(true)
     setError('')
     try {
-      await reply(b.id, { status: answer, reply: text })
+      if (cancelling) await answerCancellation(b.id, { approve: answer === 'cancel', reply: text })
+      else await reply(b.id, { status: answer, reply: text })
       setAnswer(null)
+      setText('')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -45,7 +49,7 @@ export default function BookingCard({ booking: b }) {
             <p className="truncate text-sm text-ink-soft">{b.units > 1 && b.unit !== 'person' ? `${b.units} × ` : ''}{b.service_name}</p>
           </div>
         </div>
-        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${status.cls}`}>{status.label}</span>
+        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${cancelling ? 'bg-amber-50 text-amber-700 border-amber-200' : status.cls}`}>{cancelling ? 'Wants to cancel' : status.label}</span>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm font-semibold text-ink-soft">
@@ -55,6 +59,14 @@ export default function BookingCard({ booking: b }) {
       </div>
       {b.message && <p className="mt-3 whitespace-pre-line rounded-2xl bg-white/60 px-4 py-3 text-sm text-ink-soft">{b.message}</p>}
       {b.reply && <p className="mt-2 whitespace-pre-line rounded-2xl bg-brand-50/80 px-4 py-3 text-sm text-brand-800"><b>You:</b> {b.reply}</p>}
+
+      {cancelling && (
+        <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900">
+          <p className="font-bold">{b.traveller_name} asks to cancel this booking.</p>
+          {b.cancellation.reason && <p className="mt-1 whitespace-pre-line break-words">{b.cancellation.reason}</p>}
+          <p className="mt-1">It stays in place until you agree.</p>
+        </div>
+      )}
 
       {answer && (
         <div className="mt-4">
@@ -69,8 +81,8 @@ export default function BookingCard({ booking: b }) {
             </div>
           )}
           <Textarea
-            label={answer === 'accepted' ? 'Message with your confirmation (optional)' : 'Reason (the traveller will see it)'} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder={answer === 'accepted' ? 'How to find you, how to pay, what to bring…' : 'Choose one above or write your own'}
+            label={needsReason ? 'Reason (the traveller will see it)' : answer === 'cancel' ? 'Message to the traveller (optional)' : 'Message with your confirmation (optional)'} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={{ accepted: 'How to find you, how to pay, what to bring…', declined: 'Choose one above or write your own' }[answer] ?? ''}
           />
         </div>
       )}
@@ -83,9 +95,15 @@ export default function BookingCard({ booking: b }) {
             <Button size="sm" variant="outline" onClick={() => setAnswer('declined')}><X className="h-4 w-4" />Decline</Button>
           </>
         )}
+        {cancelling && !answer && (
+          <>
+            <Button size="sm" onClick={() => setAnswer('cancel')}><Check className="h-4 w-4" />Agree to cancel</Button>
+            <Button size="sm" variant="outline" onClick={() => setAnswer('keep')}><X className="h-4 w-4" />Do not agree</Button>
+          </>
+        )}
         {answer && (
           <>
-            <Button size="sm" onClick={send} disabled={busy || (answer === 'declined' && !text.trim())}>{busy ? 'Sending…' : answer === 'accepted' ? 'Confirm booking' : 'Send decline'}</Button>
+            <Button size="sm" onClick={send} disabled={busy || (needsReason && !text.trim())}>{busy ? 'Sending…' : { accepted: 'Confirm booking', declined: 'Send decline', cancel: 'Agree and cancel it', keep: 'Keep the booking' }[answer]}</Button>
             <Button size="sm" variant="glass" onClick={() => { setAnswer(null); setText(''); setError('') }} disabled={busy}>Back</Button>
           </>
         )}
