@@ -22,7 +22,7 @@ from .. import google_login
 from ..config import get_settings
 from ..database import get_db
 from ..models import EmailProof, User
-from ..security import create_access_token, hash_password
+from ..security import hash_password, start_session
 
 router = APIRouter(prefix="/api/auth/google", tags=["auth"])
 
@@ -105,7 +105,7 @@ def callback(request: Request, state: str = "", code: str = "", error: str = "",
     res = _go(f"{site}{LOGIN[role]}?{urllib.parse.urlencode(query)}")
     res.delete_cookie(STATE_COOKIE, path="/api/auth/google")
     # No end date: it goes away with the browser, like a login with a password
-    res.set_cookie(LOGIN_COOKIE, create_access_token(user), path="/", samesite="strict", secure=own.startswith("https://"))
+    res.set_cookie(LOGIN_COOKIE, start_session(db, user), path="/", samesite="strict", secure=own.startswith("https://"))
     return res
 
 

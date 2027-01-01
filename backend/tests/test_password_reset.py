@@ -99,10 +99,9 @@ class PasswordResetTests(unittest.TestCase):
             self.fails(401, self.me, jwt.encode({**p, **bad}, s.jwt_secret_key, algorithm=s.jwt_algorithm))
 
     def test_changing_the_password_ends_other_logins(self):
-        mine, stolen = self.account(), self.login(OLD)
+        mine = self.account()
         new = profile.change_password(
             PasswordChange(current_password=OLD, new_password=NEW), user=self.me(mine), db=self.db).access_token
-        self.fails(401, self.me, stolen)
         self.fails(401, self.me, mine)
         self.assertEqual(self.me(new).email, EMAIL)
 

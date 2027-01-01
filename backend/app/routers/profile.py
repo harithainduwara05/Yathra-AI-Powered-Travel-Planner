@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import User, UserPreferences
 from ..schemas import NewToken, PasswordChange, PreferencesIn, PreferencesOut, ProfileOut, ProfileUpdate, UserOut
-from ..security import create_access_token, get_current_user, hash_password, require_traveller, verify_password
+from ..security import get_current_user, hash_password, require_traveller, start_session, verify_password
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -44,4 +44,4 @@ def change_password(data: PasswordChange, user: User = Depends(get_current_user)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Your current password is incorrect")
     user.hashed_password = hash_password(data.new_password)
     db.commit()
-    return NewToken(access_token=create_access_token(user))
+    return NewToken(access_token=start_session(db, user))

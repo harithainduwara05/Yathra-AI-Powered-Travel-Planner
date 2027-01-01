@@ -1,16 +1,19 @@
 import hashlib
 import hmac
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import get_db
-from .models import User
+from .models import LoginSession, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -44,17 +47,33 @@ def _same_password(user: User, payload: dict) -> bool:
     return hmac.compare_digest(str(payload.get("pwd", "")).encode(), _password_mark(user).encode())
 
 
-def create_access_token(user: User) -> str:
+def create_access_token(user: User, sid: str = "") -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user.id),
         "role": user.role,
         "pwd": _password_mark(user),
+        "sid": sid,
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def start_session(db: Session, user: User) -> str:
+    """The token of a new login. Logins of this user on other devices and browsers stop working."""
+    sid = secrets.token_hex(16)
+    change = update(LoginSession).where(LoginSession.user_id == user.id).values(sid=sid).execution_options(synchronize_session=False)
+    if not db.execute(change).rowcount:
+        try:
+            db.add(LoginSession(user_id=user.id, sid=sid))
+            db.commit()
+        except IntegrityError:  # two first logins at once: the later one counts
+            db.rollback()
+            db.execute(change)
+    db.commit()
+    return create_access_token(user, sid)
 
 
 def create_reset_token(user: User) -> str:
@@ -73,6 +92,9 @@ def user_for_reset(db: Session, token: str) -> User | None:
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
     return user if user and _same_password(user, payload) else None
+
+
+OTHER_DEVICE = "You were logged out because someone logged in to your account on another device or browser."
 
 
 def get_current_user(
@@ -96,6 +118,11 @@ def get_current_user(
 
     user = db.get(User, user_id)
     if user is None or not _same_password(user, payload):
+        raise unauthorized
+    # No row = has not logged in since this rule exists, so the login they have still counts
+    session = db.get(LoginSession, user.id, populate_existing=True)
+    if session and session.sid != payload.get("sid"):
+        unauthorized.detail = OTHER_DEVICE
         raise unauthorized
     return user
 

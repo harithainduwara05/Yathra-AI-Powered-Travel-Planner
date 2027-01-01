@@ -8,12 +8,12 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(() => Boolean(tokenStore.get()))
 
-  const [expired, setExpired] = useState(false) // logged out by the server, not by the user
+  const [expired, setExpired] = useState(false) // logged out by the server, not by the user: true, or the reason to show
   const [outage, setOutage] = useState(null) // status when the saved login could not be checked
 
   useEffect(() => {
-    onSessionExpired(() => {
-      setExpired(true)
+    onSessionExpired((reason = '') => {
+      setExpired(reason.startsWith('You were logged out') ? reason : true)
       setUser(null) // ProtectedRoute then sends them to the login page
     })
     return () => onSessionExpired(() => {})

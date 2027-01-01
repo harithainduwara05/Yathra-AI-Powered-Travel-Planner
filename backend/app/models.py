@@ -259,6 +259,16 @@ class LoginAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class LoginSession(Base):
+    """The one login of a user that works. A new login takes its place, which ends the one before."""
+
+    __tablename__ = "login_sessions"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    sid: Mapped[str] = mapped_column(String(32))  # also in the token
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class EmailCode(Base):
     """A sign-up code sent to an email address. Deleted once used, or when it no longer counts."""
 

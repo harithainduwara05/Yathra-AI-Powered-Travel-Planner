@@ -51,7 +51,7 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
     // Only for the login still in use: a late answer to an old one must not end a new session
     if (res.status === 401 && token && token === tokenStore.get()) {
       tokenStore.clear()
-      sessionExpired()
+      sessionExpired(data?.detail)
     }
     let msg = data?.detail ?? `Request failed (${res.status})`
     // FastAPI validation errors come back as a list

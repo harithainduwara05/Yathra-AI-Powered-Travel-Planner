@@ -12,7 +12,7 @@ from ..schemas import (
     UserLogin, UserOut,
 )
 from ..security import (
-    create_access_token, create_reset_token, get_current_user, hash_password, user_for_reset, verify_password,
+    create_reset_token, get_current_user, hash_password, start_session, user_for_reset, verify_password,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -54,7 +54,7 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(user), user=UserOut.model_validate(user))
+    return TokenResponse(access_token=start_session(db, user), user=UserOut.model_validate(user))
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -75,7 +75,7 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
             status.HTTP_403_FORBIDDEN,
             "This email belongs to a partner account. Please use Partner Login, or sign up with a separate traveller account.",
         )
-    return TokenResponse(access_token=create_access_token(user), user=UserOut.model_validate(user))
+    return TokenResponse(access_token=start_session(db, user), user=UserOut.model_validate(user))
 
 
 # ---------- Forgot password: email -> code -> new password ----------

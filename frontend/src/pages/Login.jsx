@@ -40,7 +40,8 @@ export default function Login({ portal = 'traveller' }) {
     ? isPartnerPortal
       ? 'Sign in with a partner account to access the Partner Dashboard.'
       : 'Sign in with a traveller account to access your Traveller Dashboard.'
-    : location.state?.expired ? 'Your session has expired. Log in again to continue where you were.' : ''
+    : typeof location.state?.expired === 'string' ? `${location.state.expired} If that was not you, change your password.`
+      : location.state?.expired ? 'Your session has expired. Log in again to continue where you were.' : ''
 
   const onChange = (e) => {
     const { name, value } = e.target
