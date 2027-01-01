@@ -64,6 +64,7 @@ const PAGES = {
       ]],
       ['What we use it for', [
         'To run your account, make plans, pass on booking requests, and keep accounts safe. We do not sell your data and we show no advertising.',
+        'To give you a better experience: we may use trip details, such as the route, dates, number of travellers, transport and costs, to train and improve the YATHRA model that predicts trip costs. We leave out your name, email address, phone number, notes and messages.',
       ]],
       ['Who else gets it', [
         'The business you send a booking request to sees your name, phone number, message, dates and number of guests.',

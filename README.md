@@ -52,7 +52,7 @@ _Last updated: 2027-01-01_
 | Onboarding (`/onboarding`) | ✅ Done: 2 steps (interests and travel style, then home city, travellers and language) after sign up |
 | Dashboard overview (`/dashboard`) | ✅ Done: next trip with countdown, weather, stats, rain warnings, drafts, recommended places |
 | Trips (`/dashboard/trips…`) | ✅ Done: list (upcoming, drafts, past), 3-step plan form (create and edit), detail page, delete |
-| Profile (`/dashboard/profile`) | ✅ Done: tabs for profile (picture, name, travel preferences) and security (password, close the account with 10 days to undo) |
+| Profile (`/dashboard/profile`) | ✅ Done: tabs for profile (picture, name, travel preferences) and security (password, delete the account with 10 days to keep it) |
 | Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
 | Explore and saved places | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
@@ -76,7 +76,7 @@ _Last updated: 2027-01-01_
 | Partners in AI trip plans | ✅ Done: matched by place, dates, group size, budget and rating; shown as cards under the plan, as lines in the day plan, and used by YATHRA AI chat |
 | Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates. Partners have 2 days at most to answer, then the request is cancelled. An accepted booking is only cancelled when the partner agrees. Emails both ways. The email for a new request is made by the partner team |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
-| Tests | 🟡 140 backend tests (`backend/tests/`); the site itself is checked by hand and in headless Chrome |
+| Tests | 🟡 142 backend tests (`backend/tests/`); the site itself is checked by hand and in headless Chrome |
 | CI and automatic deploy to Oracle Cloud (GitHub Actions) | ✅ Done: every push to `main` is tested and deployed to https://yathratravel.duckdns.org (section 4.5) |
 | Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
@@ -443,7 +443,7 @@ because the server has only 1 GB of memory.
 | POST | `/api/auth/forgot-password/reset` | none | `{reset_token, new_password}` | `{role}`; ends every login of the account and its login lock. `400` if the token expired or was used |
 | GET | `/api/auth/google/start` | none | `?role&page&site` | redirect to Google |
 | GET | `/api/auth/google/callback` | none | from Google | sets the login cookie and opens the login page: `?google=ok&page=…` plays the login animation and goes on, `?google=<problem>` explains what went wrong |
-| POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords |
+| POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords; `409` with `detail.keep_token` while the account waits to be deleted, `403` after that |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
 | GET | `/api/profile` | Bearer | | `{user, preferences}`; `preferences` is `null` until onboarding |
@@ -451,9 +451,11 @@ because the server has only 1 GB of memory.
 | POST / DELETE | `/api/profile/photo` | Bearer (traveller) | form field `file` with one photo (JPG, PNG or WebP, up to 8 MB) | user with `photo`; the old file is deleted |
 | PUT | `/api/profile/preferences` | Bearer | `{home_city, interests[], travel_style, default_travelers, language}` | preferences (create or replace) |
 | POST | `/api/profile/password` | Bearer | `{current_password, new_password}` | `{access_token}` for this browser; every other login ends. `400` if the current password is wrong |
-| POST | `/api/profile/close/code` | Bearer (traveller) | | emails the code for `close`, or for `keep` when the account is being closed |
-| POST | `/api/profile/close` | Bearer (traveller) | `{code}` | `{closes_at}`: 10 days from now; asking again keeps the first date |
-| POST | `/api/profile/keep` | Bearer (traveller) | `{code}` | `{closes_at: null}`; `409` if the account is not being closed |
+| POST | `/api/profile/delete/code` | Bearer (traveller) | | emails a code, answer like `email-code` |
+| POST | `/api/profile/delete/verify` | Bearer (traveller) | `{code}` | `{delete_token}` (15 minutes); nothing is deleted yet |
+| POST | `/api/profile/delete` | Bearer (traveller) | `{delete_token}` | `{closes_at}`: 10 days from now; every login ends |
+| POST | `/api/auth/keep/offer`, `/api/auth/keep/code` | none | `{keep_token}` (from logging in, 15 minutes) | `{keep_token, email, closes_at}` / emails a code |
+| POST | `/api/auth/keep` | none | `{keep_token, code}` | like `login`: the account is kept and logged in; `403` once it is deleted |
 | POST | `/api/bookings/{id}/cancel` | Bearer (traveller) | optional `{reason}` | booking; cancelled at once while it waits for an answer, otherwise `cancellation.status` is `open` until the partner answers |
 | POST | `/api/partners/bookings/{id}/cancellation` | Bearer (partner) | `{approve, reply}` | booking; `reply` is required to refuse |
 | GET | `/api/trips/{id}/plan/changes` | Bearer (traveller) | | `[{kind, text}]` that got worse since the plan was made |
@@ -694,6 +696,20 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-02: Deleting an account logs out at once
+- **New order:** code from the email, then a popup that explains the 10 days with "Keep my account" and "Delete my
+  account". Deleting ends every login and opens the login page. (`DeleteAccount.jsx`, `ui/Popup.jsx`)
+- **Logging in during the 10 days** (password or Google) gives no login but asks whether to keep the account. Another code
+  brings it back and logs in. (`KeepAccount.jsx`, `/api/auth/keep`)
+- **After 10 days** the right password or Google account gets "Your account has been deleted."; a wrong password gets
+  the usual answer. The row in `users` and all its data stay, with `account_closures.status = 'terminated'`.
+- Replaces the first version of 2027-01-01, in which people stayed logged in during the 10 days. An account that was
+  already waiting then is logged out and gets the same question.
+- **Privacy Policy** says that trip details may be used to train the cost model, without name, email, phone, notes or
+  messages. Nothing does this yet (`train.py` reads only its CSV file): keep to that list when it is built.
+- **Verified:** 142 backend tests, headless Chrome for the whole flow at desktop and phone size with emails captured, not
+  sent. The Google part was tested with a made-up answer from Google.
 
 ### 2027-01-01: Profile pictures, partner overview fixed
 - **Profile picture:** travellers add, change or remove one on the profile page. It shows in the top bar and menu, on the
