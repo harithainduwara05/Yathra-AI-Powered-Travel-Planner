@@ -1,5 +1,7 @@
 """Request and response models of the partner site and bookings."""
 
+import base64
+import binascii
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -84,8 +86,32 @@ class BusinessIn(_Trimmed):
         return _dedupe([_check_slug(s) for s in v])
 
 
+class GuideDocument(_Trimmed):
+    filename: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1, max_length=2_796_204)
+
+    @field_validator("content")
+    @classmethod
+    def _document(cls, value: str) -> str:
+        try:
+            decoded = base64.b64decode(value, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ValueError("Invalid document encoding.") from exc
+        if not decoded or len(decoded) > 2 * 1024 * 1024:
+            raise ValueError("Documents must be nonempty and at most 2 MB.")
+        return value
+
+
 class BusinessCreate(BusinessIn):
     service: ServiceIn  # a business always starts with one service, so the planner can use it at once
+    guide_credential: GuideDocument | None = None
+    guide_business_registration: GuideDocument | None = None
+
+    @model_validator(mode="after")
+    def _guide_documents(self):
+        if self.category == "guide" and self.guide_credential is None:
+            raise ValueError("Please provide your applicable guide credential.")
+        return self
 
 
 class BlockIn(_Trimmed):

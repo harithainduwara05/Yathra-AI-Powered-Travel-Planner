@@ -158,12 +158,53 @@ function Review({ business, service }) {
   )
 }
 
+function GuideDocuments({ documents, onChange, onError }) {
+  async function selectDocument(event, kind) {
+    const file = event.target.files?.[0]
+    onChange((current) => ({ ...current, [kind]: null }))
+    if (!file) return
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || !file.size || file.size > 2 * 1024 * 1024) {
+      event.target.value = ''
+      onError('Choose a PDF, JPEG or PNG document up to 2 MB.')
+      return
+    }
+    try {
+      const content = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result).split(',')[1])
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+      })
+      onChange((current) => ({ ...current, [kind]: { filename: file.name, content } }))
+      onError('')
+    } catch {
+      onError('Could not read the document. Please select it again.')
+    }
+  }
+  return (
+    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+      {[
+        ['guide_credential', 'Applicable guide credential (required)'],
+        ['guide_business_registration', 'Business registration (optional)'],
+      ].map(([kind, label]) => (
+        <label key={kind} className="text-sm font-semibold text-ink-soft">
+          {label}
+          <input type="file" accept="application/pdf,image/jpeg,image/png" className="mt-2 block w-full text-sm"
+            onChange={(event) => selectDocument(event, kind)} />
+          <span className="mt-1 block text-xs font-normal">PDF, JPEG or PNG, up to 2 MB.{documents[kind] && ` Selected: ${documents[kind].filename}`}</span>
+        </label>
+      ))}
+    </div>
+  )
+}
+
 function Steps() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [saved] = useState(() => readDraft(user))
   const [step, setStep] = useState(saved?.step ?? 0)
   const [business, setBusiness] = useState(saved?.business ?? emptyBusiness)
+  const [guideDocuments, setGuideDocuments] = useState({})
   const [service, setService] = useState(saved?.service ?? emptyService())
   const [destinations, setDestinations] = useState([])
   const [error, setError] = useState('')
@@ -182,6 +223,7 @@ function Steps() {
   function chooseCategory(category) {
     setError('')
     if (category === business.category) return
+    setGuideDocuments({})
     // Units, features and hours belong to the old category
     setBusiness((b) => ({ ...b, category, service_areas: [], open_time: '', close_time: '', closed_days: [] }))
     setService((s) => ({ ...emptyService(category), images: s.images }))
@@ -189,7 +231,7 @@ function Steps() {
 
   const checks = [
     () => (business.category ? '' : 'Choose what you offer.'),
-    () => checkDetails(business),
+    () => checkDetails(business) || (business.category === 'guide' && !guideDocuments.guide_credential ? 'Please select your applicable guide credential.' : ''),
     () => checkLocation(business),
     () => checkService(service),
   ]
@@ -209,7 +251,8 @@ function Steps() {
     if (!goTo(STEPS.length - 1)) return
     setBusy(true)
     try {
-      const created = await api.createBusiness({ ...business, service: servicePayload(service) })
+      const created = await api.createBusiness({ ...business, service: servicePayload(service),
+        ...(business.category === 'guide' ? guideDocuments : {}) })
       sessionStorage.setItem('partner_business', created.id)
       navigate('/partners/dashboard', { replace: true })
       sessionStorage.removeItem(draftKey(user))
@@ -222,7 +265,10 @@ function Steps() {
   const noun = categoryOf(business.category)?.noun ?? 'service'
   const pages = [
     ['What do you offer travellers?', 'Choose one to start. You can add more businesses to the same account later.', <CategoryStep key="c" value={business.category} onChange={chooseCategory} />],
-    ['Tell us about your business', 'Travellers see this, and use the phone number to reach you.', <DetailsFields key="d" form={business} set={setB} />],
+    ['Tell us about your business', 'Travellers see this, and use the phone number to reach you.', <div key="d">
+      <DetailsFields form={business} set={setB} />
+      {business.category === 'guide' && <GuideDocuments documents={guideDocuments} onChange={setGuideDocuments} onError={setError} />}
+    </div>],
     ['Where are you?', 'YATHRA AI suggests you when someone plans a trip near this place.', <LocationFields key="l" form={business} set={setB} destinations={destinations} />],
     [`Add your first ${noun}`, 'Use your real price: YATHRA AI fits it into each traveller’s budget.', business.category && <ServiceFields key="s" form={service} set={setS} category={business.category} />],
     ['Show it off', 'Clear daylight photos work best. You can skip this and add them later.', (

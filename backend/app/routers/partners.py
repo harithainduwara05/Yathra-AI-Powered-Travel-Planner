@@ -1,5 +1,6 @@
 """The partner site: a user's businesses, services, photos, blocked dates and booking requests."""
 
+import base64
 import io
 import logging
 import uuid
@@ -16,7 +17,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..dates import today
 from ..models import (
-    BookingCancellation, PartnerBlock, PartnerBooking, PartnerBusiness, PartnerRecommendation, PartnerReview,
+    BookingCancellation, PartnerBlock, PartnerBooking, PartnerBusiness, PartnerDocument, PartnerRecommendation, PartnerReview,
     PartnerService, User,
 )
 from ..partner_schemas import (
@@ -152,9 +153,15 @@ def create_business(data: BusinessCreate, user: User = Depends(require_partner),
     _check_service(data.service, data.category)
     _check_images(data.images + data.service.images, user)
     b = PartnerBusiness(user_id=user.id, status="approved" if get_settings().partner_auto_approve else "pending",
-                        **data.model_dump(exclude={"service"}))
+                        **data.model_dump(exclude={"service", "guide_credential", "guide_business_registration"}))
     db.add(b)
     db.flush()
+    if data.category == "guide":
+        for kind, document in (("guide_credential", data.guide_credential),
+                               ("business_registration", data.guide_business_registration)):
+            if document:
+                db.add(PartnerDocument(business_id=b.id, kind=kind, filename=document.filename,
+                                       content=base64.b64decode(document.content)))
     db.add(PartnerService(business_id=b.id, **data.service.model_dump()))
     db.commit()
     db.refresh(b)
