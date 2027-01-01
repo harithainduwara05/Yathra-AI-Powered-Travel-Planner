@@ -137,6 +137,7 @@ function PasswordCard() {
         <Input label="New password" icon={Lock} type="password" name="new_password" autoComplete="new-password" minLength={8} maxLength={72} placeholder="Min. 8 characters" required value={form.new_password} onChange={onChange} />
         <Input label="Confirm new password" icon={Lock} type="password" name="confirm" autoComplete="new-password" required value={form.confirm} onChange={onChange} error={mismatch} />
         {state.error && <Alert>{state.error}</Alert>}
+        <p className="text-xs text-ink-muted">This logs you out on every other device and browser.</p>
         <div className="flex items-center gap-4">
           <Button type="submit" size="sm" disabled={state.busy}>{state.busy ? 'Updating…' : 'Update password'}</Button>
           <Saved show={state.saved} />

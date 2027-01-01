@@ -94,6 +94,10 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=8, max_length=72)
 
 
+class NewToken(BaseModel):
+    access_token: str
+
+
 # ---- Trips ----
 
 class TripIn(BaseModel):

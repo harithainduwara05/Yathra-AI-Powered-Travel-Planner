@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -28,12 +30,23 @@ def verify_password(password: str, hashed: str) -> bool:
 
 # ---- JWT ----
 
-def create_access_token(user_id: int, role: str = "traveller") -> str:
+def _password_mark(user: User) -> str:
+    """Changes with the password, so tokens made before the change stop working (also a stolen one)."""
+    key = get_settings().jwt_secret_key.encode()
+    return hmac.new(key, f"password-mark:{user.hashed_password}".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def _same_password(user: User, payload: dict) -> bool:
+    return hmac.compare_digest(str(payload.get("pwd", "")).encode(), _password_mark(user).encode())
+
+
+def create_access_token(user: User) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
-        "sub": str(user_id),
-        "role": role,
+        "sub": str(user.id),
+        "role": user.role,
+        "pwd": _password_mark(user),
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
@@ -60,7 +73,7 @@ def get_current_user(
         raise unauthorized
 
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or not _same_password(user, payload):
         raise unauthorized
     return user
 

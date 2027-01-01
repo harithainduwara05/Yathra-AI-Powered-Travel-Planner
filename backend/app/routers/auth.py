@@ -46,7 +46,7 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, EMAIL_TAKEN)
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(user.id, user.role), user=UserOut.model_validate(user))
+    return TokenResponse(access_token=create_access_token(user), user=UserOut.model_validate(user))
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -67,7 +67,7 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
             status.HTTP_403_FORBIDDEN,
             "This email belongs to a partner account. Please use Partner Login, or sign up with a separate traveller account.",
         )
-    return TokenResponse(access_token=create_access_token(user.id, user.role), user=UserOut.model_validate(user))
+    return TokenResponse(access_token=create_access_token(user), user=UserOut.model_validate(user))
 
 
 @router.get("/me", response_model=UserOut)

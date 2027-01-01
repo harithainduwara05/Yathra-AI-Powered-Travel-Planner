@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import User, UserPreferences
-from ..schemas import PasswordChange, PreferencesIn, PreferencesOut, ProfileOut, ProfileUpdate, UserOut
-from ..security import get_current_user, hash_password, require_traveller, verify_password
+from ..schemas import NewToken, PasswordChange, PreferencesIn, PreferencesOut, ProfileOut, ProfileUpdate, UserOut
+from ..security import create_access_token, get_current_user, hash_password, require_traveller, verify_password
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -37,9 +37,11 @@ def save_preferences(data: PreferencesIn, user: User = Depends(require_traveller
     return prefs
 
 
-@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/password", response_model=NewToken)
 def change_password(data: PasswordChange, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Ends every login of this account. The returned token keeps the person who changed it logged in."""
     if not verify_password(data.current_password, user.hashed_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Your current password is incorrect")
     user.hashed_password = hash_password(data.new_password)
     db.commit()
+    return NewToken(access_token=create_access_token(user))

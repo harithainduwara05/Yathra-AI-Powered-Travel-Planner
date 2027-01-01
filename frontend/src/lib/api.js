@@ -68,7 +68,11 @@ export const api = {
   profile: () => request('/api/profile', { auth: true }),
   updateProfile: (payload) => request('/api/profile', { method: 'PATCH', body: payload, auth: true }),
   savePreferences: (payload) => request('/api/profile/preferences', { method: 'PUT', body: payload, auth: true }),
-  changePassword: (payload) => request('/api/profile/password', { method: 'POST', body: payload, auth: true }),
+  /** Ends every login of the account; the new token keeps this browser logged in. */
+  changePassword: async (payload) => {
+    const { access_token } = await request('/api/profile/password', { method: 'POST', body: payload, auth: true })
+    tokenStore.set(access_token)
+  },
 
   trips: () => request('/api/trips', { auth: true }),
   trip: (id) => request(`/api/trips/${id}`, { auth: true }),
