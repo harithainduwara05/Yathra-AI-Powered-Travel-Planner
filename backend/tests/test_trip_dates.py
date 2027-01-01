@@ -73,9 +73,9 @@ class TripDateTests(unittest.TestCase):
 
     def test_only_a_trip_that_is_not_over_is_planned(self):
         with patch.object(trips, "plan_trip", side_effect=FileNotFoundError) as planner, self.assertLogs(trips.log):
-            self.assertEqual(self.status(trips.plan, self.stored(-3, -1), None), 409)
+            self.assertEqual(self.status(trips.make_plan, self.stored(-3, -1), None), 409)
             planner.assert_not_called()
-            self.assertEqual(self.status(trips.plan, self.stored(-3, 0), None), 503)  # got as far as planning
+            self.assertEqual(self.status(trips.make_plan, self.stored(-3, 0), None), 503)  # got as far as planning
 
     def test_assistant(self):
         trip = data(-3, 2).model_dump(mode="json")

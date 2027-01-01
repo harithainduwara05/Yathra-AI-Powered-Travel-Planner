@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from .. import reviews
 from ..availability import Availability, open_on, price, units_needed
 from ..catalog import PARTNER_CATEGORIES
+from ..database import release
 from ..models import PartnerBusiness, PartnerService
 from . import geo, google_places
 from .partners import MATCH_RADIUS_KM, _distance
@@ -139,6 +140,7 @@ def nearby(db: Session, trip, saved_plan: dict | None, api_key: str) -> dict:
     google = "off"
     if api_key and need_google:
         google = "on"
+        release(db)
 
         def fetch(job):
             slug, group = job

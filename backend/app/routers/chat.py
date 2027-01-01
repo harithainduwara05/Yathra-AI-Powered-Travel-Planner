@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import assistant, limits
+from .. import ai_pool, assistant, limits
 from ..database import get_db
 from ..models import User
 from ..security import require_traveller
@@ -20,10 +20,14 @@ class ChatIn(BaseModel):
 
 
 @router.post("")
-def chat(data: ChatIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+async def chat(data: ChatIn, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     """One turn with YATHRA AI. Returns the reply, the updated history and any actions (trip saved).
 
-    429 when the user has no messages left today."""
+    429 when the user has no messages left today. When many people ask at once, it waits for its turn."""
+    return await ai_pool.run(db, lambda: answer(data, user, db))
+
+
+def answer(data: ChatIn, user: User, db: Session) -> dict:
     user_id = user.id
     day = limits.use_chat_message(db, user_id)
     try:

@@ -101,7 +101,7 @@ class LimitTests(unittest.TestCase):
                 raise answer
             return {"reply": "hi", "history": [], "actions": []}
         with patch.object(assistant, "chat", reply):
-            return chat.chat(chat.ChatIn(message="hello"), user=user or self.user, db=self.db)
+            return chat.answer(chat.ChatIn(message="hello"), user=user or self.user, db=self.db)
 
     def test_chat_stops_at_the_daily_limit(self):
         self.assertEqual([self.send()["usage"]["left"] for _ in range(3)], [2, 1, 0])

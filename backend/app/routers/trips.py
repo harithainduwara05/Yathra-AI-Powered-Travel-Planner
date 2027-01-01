@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from .. import ai_pool
 from ..config import get_settings
 from ..database import get_db
 from ..dates import check_trip_dates, today
@@ -83,13 +84,18 @@ def delete_trip(trip_id: int, user: User = Depends(require_traveller), db: Sessi
 
 
 @router.post("/{trip_id}/plan")
-def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(require_traveller),
-         db: Session = Depends(get_db)):
+async def plan(trip_id: int, options: PlanOptions | None = None, user: User = Depends(require_traveller),
+               db: Session = Depends(get_db)):
     """Route options, weather, predicted cost and a day-by-day plan for a saved trip.
 
     Each outside service (Google Routes, Open-Meteo, Gemini) falls back to built-in estimates when
     its key is missing or it fails, and the response's `sources` says which one was used.
+    When many people plan at once, it waits for its turn.
     """
+    return await ai_pool.run(db, lambda: make_plan(trip_id, options, user, db))
+
+
+def make_plan(trip_id: int, options: PlanOptions | None, user: User, db: Session) -> dict:
     trip = _own_trip(trip_id, user, db)
     if trip.end_date < today():
         raise HTTPException(status.HTTP_409_CONFLICT, "This trip is over, so it cannot be planned again.")

@@ -7,6 +7,7 @@ import GlassCard from '../ui/GlassCard'
 import { Spinner } from '../ui/States'
 import Tabs from '../ui/Tabs'
 import { api } from '../../lib/api'
+import { useSlow } from '../../lib/useSlow'
 import { addDays, formatLKR, todayISO } from '../../lib/travel'
 import CostPanel from './plan/CostPanel'
 import DayExplorer from './plan/DayExplorer'
@@ -120,6 +121,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
     }
   }
 
+  const slow = useSlow(loading)
   const over = trip.end_date < todayISO() // only the plan it had can be shown
   const best = plan?.routes.find((r) => r.id === plan.recommended_route_id)
   const selectedId = plan?.routes.some((r) => r.id === picked) ? picked : plan?.recommended_route_id
@@ -170,6 +172,11 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
         </div>
       )}
 
+      {slow && (
+        <p role="status" className="mt-4 text-sm text-ink-soft">
+          Still working on your plan. It can take longer when many people are planning, so please keep this page open.
+        </p>
+      )}
       {error && <div className="mt-4"><Alert>{error}</Alert></div>}
       {(loading || restoring) && !plan && <div className="mt-6 grid place-items-center"><Spinner /></div>}
 

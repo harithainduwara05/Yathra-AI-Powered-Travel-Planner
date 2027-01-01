@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from .catalog import DESTINATIONS
 from .config import get_settings
+from .database import release
 from .models import NewsItem
 
 log = logging.getLogger(__name__)
@@ -262,7 +263,9 @@ def refresh(db: Session, force: bool = False) -> None:
     global _next_refresh
     if not force and time.time() < _next_refresh:
         return
-    if not _lock.acquire(timeout=20):  # another request is reading the feeds: wait for it, then use its result
+    release(db)
+    # Another request is reading the feeds: use the stored stories, or wait for it when nothing was read yet
+    if not _lock.acquire(timeout=0 if _status["updated_at"] else 20):
         return
     try:
         if not force and time.time() < _next_refresh:  # it finished while we waited
@@ -282,14 +285,13 @@ def refresh(db: Session, force: bool = False) -> None:
                     sources.append({"name": name, "ok": False})
         known = set(db.scalars(select(NewsItem.url).where(NewsItem.url.in_(list(stories))))) if stories else set()
         new = [x for url, x in stories.items() if url not in known]
+        release(db)
         for x, c in zip(new, classify(new)):
             db.add(NewsItem(**x, **c))
+        _store(db)
         _upgrade(db, since)
         db.execute(delete(NewsItem).where(NewsItem.published_at < datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)))
-        try:
-            db.commit()
-        except IntegrityError:  # another server process stored the same story first
-            db.rollback()
+        _store(db)
         _status.update(updated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), sources=sources)
         if not any(x["ok"] for x in sources):
             _next_refresh = time.time() + RETRY_SECONDS
@@ -300,6 +302,13 @@ def refresh(db: Session, force: bool = False) -> None:
         _lock.release()
 
 
+def _store(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError:  # another server process stored the same story first
+        db.rollback()
+
+
 def _upgrade(db: Session, since: datetime) -> None:
     """Stories sorted by the keyword rules (Gemini was down) get another go with Gemini."""
     s = get_settings()
@@ -307,6 +316,7 @@ def _upgrade(db: Session, since: datetime) -> None:
         return
     rows = db.scalars(select(NewsItem).where(NewsItem.classified_by == "rules", NewsItem.published_at >= since)
                       .order_by(NewsItem.published_at.desc()).limit(BATCH)).all()
+    release(db)
     if not rows:
         return
     try:

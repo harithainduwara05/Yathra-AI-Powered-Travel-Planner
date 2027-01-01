@@ -26,6 +26,7 @@ from .catalog import (
     DESTINATION_BY_SLUG, DESTINATIONS, INTERESTS, PARTNER_CATEGORIES, TRANSPORT_MODES, TRAVEL_STYLES,
 )
 from .config import get_settings
+from .database import release
 from .dates import check_trip_dates, today as sri_lanka_today
 from .models import Trip, User, UserPreferences
 from .planner import budget, geo, partners, weather
@@ -294,6 +295,7 @@ def run_tool(name: str, args: dict, user: User, db: Session, actions: list) -> d
         return {"error": "The cost model is not available on the server right now."}
     except Exception:  # noqa: BLE001 - the assistant should explain, not crash
         log.exception("Tool %s failed", name)
+        db.rollback()  # a failed query must not break the rest of the answer
         return {"error": "This tool failed unexpectedly; tell the user and continue without it."}
 
 
@@ -402,6 +404,7 @@ def chat(user: User, db: Session, history, message: str, voice: bool = False) ->
     }
 
     for _ in range(MAX_TOOL_ROUNDS + 1):
+        release(db)
         raw = _call_llm(s.gemini_api_key, s.gemini_model, {**body_base, "contents": contents})
         candidate = (raw.get("candidates") or [{}])[0]
         content = candidate.get("content") or {"role": "model", "parts": []}

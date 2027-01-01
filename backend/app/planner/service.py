@@ -13,6 +13,7 @@ from datetime import datetime, time, timedelta, timezone
 
 from .. import news
 from ..config import get_settings
+from ..database import release
 from . import ai, budget, feasibility, geo, partners, routing, weather
 
 COLOMBO_TZ = timezone(timedelta(hours=5, minutes=30))
@@ -63,6 +64,9 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
     peak = trip.start_date.month in budget.PEAK_MONTHS
     stops = [d for d in trip.destinations if d != trip.start_city] or list(trip.destinations)
     warnings: list[str] = []
+
+    if db is not None:
+        release(db)
 
     # 1. Routes
     routes, w = routing.candidate_routes(trip.start_city, stops, depart_at, peak, s.google_maps_api_key)
@@ -128,6 +132,8 @@ def plan_trip(trip, style: str, vehicle: str | None, departure: str, use_ai: boo
         "alerts": [{k: a[k] for k in ("title", "category", "severity", "destinations", "nationwide", "advice")}
                    for a in alerts],
     }
+    if db is not None:
+        release(db)
     result, ai_source, w = ai.plan(facts, s.gemini_api_key if use_ai else "", s.gemini_model)
     if w:
         warnings.append(w)

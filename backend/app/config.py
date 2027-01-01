@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     chat_daily_limit: int = 14  # YATHRA AI messages per user per day; 0 = no limit
+    ai_at_once: int = 60  # AI answers and plans made at the same time; more wait in line
     google_maps_api_key: str = ""
     # Folder holding features.py and artifacts/budget_model.pkl; empty = the repo's "buget _predicter"
     budget_model_dir: str = ""

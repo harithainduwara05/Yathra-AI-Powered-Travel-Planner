@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { api } from '../../lib/api'
+import { useSlow } from '../../lib/useSlow'
 
 const STORE_KEY = 'yathra_ai_chat'
 
@@ -113,6 +114,7 @@ export default function ChatPanel({ open, onClose }) {
   const [chat, setChat] = useState(() => loadChat(user?.id))
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const slow = useSlow(busy)
   const [error, setError] = useState('')
   const [usage, setUsage] = useState(null) // { limit, left } for today; limit null = no limit
   const [listening, setListening] = useState(false)
@@ -230,7 +232,7 @@ export default function ChatPanel({ open, onClose }) {
           <p className="text-[15px] font-extrabold leading-tight text-ink">YATHRA AI</p>
           <p className="flex items-center gap-1.5 text-xs text-ink-muted">
             <span className={`h-1.5 w-1.5 rounded-full ${busy ? 'animate-pulse bg-amber-500' : listening ? 'animate-pulse bg-rose-500' : 'bg-emerald-500'}`} />
-            {busy ? 'Thinking…' : listening ? 'Listening…' : usage?.limit ? `${usage.left} of ${usage.limit} messages left today` : 'Sri Lanka travel assistant'}
+            {busy ? (slow ? 'Still working, many people are asking…' : 'Thinking…') : listening ? 'Listening…' : usage?.limit ? `${usage.left} of ${usage.limit} messages left today` : 'Sri Lanka travel assistant'}
           </p>
         </div>
         <IconButton
