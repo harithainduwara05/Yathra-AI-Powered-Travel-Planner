@@ -1,8 +1,9 @@
-import { useState } from 'react'
 import { ArrowLeft, Info } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import { GoogleIcon } from './BrandIcons'
+import { LegalLink } from './ui/AuthBits'
+import { continueWithGoogle } from '../lib/api'
 
 /**
  * Split-screen auth layout: a destination photo with a handwritten caption on one side,
@@ -88,29 +89,26 @@ export function Alert({ tone = 'error', children }) {
   )
 }
 
-/** "or" divider plus a Google button. Google auth is not configured on the backend yet. */
-export function SocialAuth({ label }) {
-  const [notice, setNotice] = useState(false)
+/** "or" divider plus a Google button. Google makes an account for new people, so the terms are named here too. */
+export function SocialAuth({ label, role = 'traveller', page }) {
   return (
     <div>
-      <div className="auth-divider my-[var(--gap)] flex items-center gap-4 text-xs font-medium uppercase tracking-wider text-ink-muted">
+      <div className="auth-divider my-[var(--gap,0.8rem)] flex items-center gap-4 text-xs font-medium uppercase tracking-wider text-ink-muted">
         <span className="h-px flex-1 bg-ink/10" />
         or
         <span className="h-px flex-1 bg-ink/10" />
       </div>
       <button
         type="button"
-        onClick={() => setNotice(true)}
-        className="flex h-[var(--field-h)] w-full items-center justify-center gap-3 rounded-full border border-white/80 bg-white/80 text-[15px] font-semibold text-ink shadow-[0_1px_2px_rgb(12_42_47_/_0.06)] transition hover:-translate-y-0.5 hover:bg-white hover:shadow-glass"
+        onClick={() => continueWithGoogle(role, page)}
+        className="flex h-[var(--field-h,3rem)] w-full items-center justify-center gap-3 rounded-full border border-white/80 bg-white/80 text-[15px] font-semibold text-ink shadow-[0_1px_2px_rgb(12_42_47_/_0.06)] transition hover:-translate-y-0.5 hover:bg-white hover:shadow-glass"
       >
         <GoogleIcon />
         {label}
       </button>
-      {notice && (
-        <div className="mt-3">
-          <Alert tone="info">Google sign-in isn’t available yet. Please use your email and password.</Alert>
-        </div>
-      )}
+      <p className="mt-[var(--label-gap,0.375rem)] text-center text-[11px] text-ink-muted">
+        With Google you agree to the <LegalLink to="/terms">Terms</LegalLink> and <LegalLink to="/privacy">Privacy Policy</LegalLink>.
+      </p>
     </div>
   )
 }

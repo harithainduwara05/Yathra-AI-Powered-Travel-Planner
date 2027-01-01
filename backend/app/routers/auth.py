@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from .. import email_codes, limits
 from ..config import get_settings
 from ..database import get_db
-from ..models import User
+from ..models import EmailProof, User
 from ..schemas import (
     EmailCodeIn, EmailCodeOut, PasswordReset, PasswordResetOut, ResetCodeIn, ResetCodeOut, TokenResponse, UserCreate,
     UserLogin, UserOut,
@@ -46,6 +46,9 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     db.add(user)
     email_codes.forget(db, email)
     try:
+        db.flush()
+        if get_settings().smtp_host:
+            db.add(EmailProof(user_id=user.id))
         db.commit()
     except IntegrityError:  # the same sign-up sent twice at once
         db.rollback()
@@ -110,6 +113,8 @@ def reset_password(data: PasswordReset, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This password reset has expired. Please start again.")
     user.hashed_password = hash_password(data.new_password)
     limits.forget_logins(db, user.email)
+    if db.get(EmailProof, user.id) is None:
+        db.add(EmailProof(user_id=user.id))
     db.commit()
     return PasswordResetOut(role=user.role)
 

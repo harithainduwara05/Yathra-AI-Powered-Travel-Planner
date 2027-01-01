@@ -56,7 +56,7 @@ const PAGES = {
     intro: 'What YATHRA knows about you, why, and who else gets to see it.',
     sections: [
       ['What we keep', [
-        'Account: your name, email address and the type of account. Your password is stored only as a secure hash, so we cannot read it.',
+        'Account: your name, email address and the type of account. Your password is stored only as a secure hash, so we cannot read it. If you use Google to log in, we get your name, email address and Google account ID from Google, never your Google password.',
         'Travel: your preferences, trips, notes, saved plans, booking requests (with the phone number and message you write) and reviews.',
         'Partners: the business details, prices, photos and blocked dates you add. Hidden data in photos, such as where they were taken, is removed.',
         'Safety: email codes (as a hash) and failed logins with the network (IP) address, kept for a short time to stop misuse.',
@@ -72,7 +72,7 @@ const PAGES = {
         'If you use voice in the chat, your browser’s own speech service turns it into text.',
       ]],
       ['Cookies and your browser', [
-        'One cookie keeps you logged in. It goes away when you log out or close the browser. Your YATHRA AI chat and half-finished partner forms are kept in your browser tab until you close it. We use no tracking or advertising cookies.',
+        'One cookie keeps you logged in, and another exists for a few minutes while you log in with Google. It goes away when you log out or close the browser. Your YATHRA AI chat and half-finished partner forms are kept in your browser tab until you close it. We use no tracking or advertising cookies.',
       ]],
       ['How long, and your choices', [
         'We keep your data while you have an account. You can change your name, preferences, trips and listings in the app.',

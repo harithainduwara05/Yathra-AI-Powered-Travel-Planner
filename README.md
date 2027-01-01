@@ -57,7 +57,7 @@ _Last updated: 2027-01-01_
 | Explore and saved places | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
 | Email code when signing up | 🟡 Done for travellers and partners, works locally with Gmail; the live server still needs the `SMTP_*` settings in its `.env` (section 5), until then it asks for no code |
-| Google sign-in | ⛔ UI only: shows a "not available yet" notice |
+| Continue with Google (log in and sign up, travellers and partners) | 🟡 Done; the keys and both redirect addresses were accepted by Google. Not tried with a real Google account yet; the live server still needs the `GOOGLE_CLIENT_*` settings |
 | Forgot password (`/forgot-password`, `/partners/forgot-password`) | ✅ Done: email, 6-digit code, new password; needs the `SMTP_*` settings |
 | Terms of Service and Privacy Policy (`/terms`, `/privacy`) | 🟡 Written to match what the app does; not checked by a lawyer |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
@@ -413,6 +413,7 @@ because the server has only 1 GB of memory.
 | `GEMINI_API_KEY` | empty | Empty = mock planner |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | |
 | `CHAT_DAILY_LIMIT` | `14` | YATHRA AI messages per user per day (Sri Lanka time); `0` = no limit. Restart the backend after a change |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from [Google Cloud](https://console.cloud.google.com/apis/credentials) | Continue with Google. Redirect URIs: `http://localhost:8000/api/auth/google/callback` and `https://yathratravel.duckdns.org/api/auth/google/callback`. Empty = off |
 | `GOOGLE_MAPS_API_KEY` | empty | Needs the Routes API enabled. Empty = mock router |
 | `BUDGET_MODEL_DIR` | empty | Folder with `features.py` and `artifacts/budget_model.pkl`; empty = `buget _predicter/` |
 | `PARTNER_AUTO_APPROVE` | `true` | `false` leaves new businesses pending; there is no approval page yet |
@@ -437,6 +438,8 @@ because the server has only 1 GB of memory.
 | POST | `/api/auth/forgot-password` | none | `{email}` | like `email-code`; `404` if there is no such account, `503` without SMTP |
 | POST | `/api/auth/forgot-password/verify` | none | `{email, code}` | `{reset_token}` (15 minutes, works once); `400` if the code is wrong or no longer works |
 | POST | `/api/auth/forgot-password/reset` | none | `{reset_token, new_password}` | `{role}`; ends every login of the account and its login lock. `400` if the token expired or was used |
+| GET | `/api/auth/google/start` | none | `?role&page&site` | redirect to Google |
+| GET | `/api/auth/google/callback` | none | from Google | sets the login cookie and opens the site, or the login page with `?google=<problem>` |
 | POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
@@ -592,7 +595,8 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 | `Base.metadata.create_all` on startup | Fine for the prototype. Move to Alembic before changing existing tables. |
 | Frontend and backend are separate apps | Required by the project brief. They talk through `VITE_API_URL` and CORS. |
 | Wikimedia Commons photos | Real photography was required, and Commons offers an official API with clear licences. |
-| Google sign-in is UI only | Not built on the backend yet. It shows an honest notice instead of pretending to work. |
+| Google login runs on the server (`routers/google_auth.py`) | The client secret never reaches the browser, and no login token is ever in an address. |
+| The first Google login removes the password of an account whose email was never checked | Someone else could have made that account with the owner's address. "Forgot password" sets a new one. |
 | A login token holds a mark made from the password hash | Changing the password ends every earlier login, also a stolen one, without a list of tokens or a new column. |
 | No made-up stats | The hero shows the proposal's targets (70%, ±5%, live alerts) instead of invented user counts. |
 | Footer contact details | `hello@yathra.lk` and `+94 11 000 0000` are **placeholders**. Replace them with real ones. |
@@ -672,6 +676,15 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: Continue with Google
+- **Added** Google login for travellers and partners (`app/google_login.py`, `routers/google_auth.py`, table `email_proofs`).
+  New people get an account; an email that already has one opens that account, if it is of the same type.
+- **Accounts from before emails were checked** lose their old password at the first Google login and are asked to
+  continue with Google once more.
+- **Verified:** 93 backend tests (8 new); the whole flow in headless Chrome with a stand-in for Google; the real Google
+  accepted the client ID, secret and both redirect addresses; lint and build clean.
+  **Not tested:** a real Google account, the live server.
 
 ### 2027-01-01: Forgot password, stronger passwords, terms and privacy pages
 - **Forgot password** for travellers and partners: email, code, new password (`pages/ForgotPassword.jsx`, `routers/auth.py`).

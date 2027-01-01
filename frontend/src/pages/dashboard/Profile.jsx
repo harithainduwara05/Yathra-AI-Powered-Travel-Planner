@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CheckCircle2, KeyRound, Lock, Mail, Save, SlidersHorizontal, User, UserRound, Users } from 'lucide-react'
 import { Alert } from '../../components/AuthLayout'
 import Button from '../../components/ui/Button'
@@ -118,6 +119,7 @@ function PreferencesCard() {
 }
 
 function PasswordCard() {
+  const { user } = useAuth()
   const empty = { current_password: '', new_password: '', confirm: '' }
   const [form, setForm] = useState(empty)
   const [state, run, reset] = useSave()
@@ -142,7 +144,7 @@ function PasswordCard() {
         <PasswordRules value={form.new_password} />
         <Input label="Confirm new password" icon={Lock} type="password" name="confirm" autoComplete="new-password" required value={form.confirm} onChange={onChange} error={mismatch} />
         {state.error && <Alert>{state.error}</Alert>}
-        <p className="text-xs text-ink-muted">This logs you out on every other device and browser.</p>
+        <p className="text-xs text-ink-muted">This logs you out on every other device and browser. Joined with Google or forgot it? <Link to="/forgot-password" state={{ email: user.email }} className="font-semibold text-brand-700 hover:underline">Set a password by email</Link>.</p>
         <div className="flex items-center gap-4">
           <Button type="submit" size="sm" disabled={state.busy}>{state.busy ? 'Updating…' : 'Update password'}</Button>
           <Saved show={state.saved} />

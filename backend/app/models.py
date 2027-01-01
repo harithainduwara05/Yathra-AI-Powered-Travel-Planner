@@ -257,6 +257,17 @@ class EmailCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class EmailProof(Base):
+    """This user showed that the email is theirs: with a code, or by logging in with Google (then google_sub,
+    Google's id for the person, is set). No row = the account is from before emails were checked."""
+
+    __tablename__ = "email_proofs"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ChatUsage(Base):
     """How many messages a user sent to YATHRA AI on a day (Sri Lanka time)."""
 

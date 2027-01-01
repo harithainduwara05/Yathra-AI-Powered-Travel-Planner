@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Lock, Mail, MapPin, Phone, Store, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert } from '../../components/AuthLayout'
+import { Alert, SocialAuth } from '../../components/AuthLayout'
 import EmailCode, { useEmailCode } from '../../components/EmailCode'
 import Logo from '../../components/Logo'
 import { DetailsFields, LocationFields } from '../../components/partners/BusinessFields'
@@ -99,6 +99,7 @@ function Account() {
         {error && <Alert>{error}</Alert>}
         <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : <>Continue<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}</Button>
       </form>
+      <SocialAuth label="Continue with Google" role="partner" />
       <p className="mt-5 text-center text-sm text-ink-soft">
         Already have a partner account? <Link to={LOGIN.pathname} state={LOGIN.state} className="font-bold text-brand-700 hover:underline">Log in</Link>
       </p>

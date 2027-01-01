@@ -20,6 +20,11 @@ export const onSessionExpired = (fn) => { sessionExpired = fn }
 /** Full address of a photo served by the backend: a partner upload ('/uploads/…') or a Google photo ('/api/places/photo…'). */
 export const mediaUrl = (path) => (path?.startsWith('/uploads/') || path?.startsWith('/api/') ? `${API_URL}${path}` : path)
 
+/** Opens Google's login; it comes back logged in, on `page` or the dashboard of the role. */
+export function continueWithGoogle(role, page = '') {
+  window.location.assign(`${API_URL}/api/auth/google/start?${new URLSearchParams({ role, page, site: window.location.origin })}`)
+}
+
 async function request(path, { method = 'GET', body, auth = false } = {}) {
   const isForm = body instanceof FormData // the browser sets the content type of file uploads itself
   const headers = isForm ? {} : { 'Content-Type': 'application/json' }

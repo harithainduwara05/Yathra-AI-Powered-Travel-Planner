@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     smtp_from: str = ""  # e.g. YATHRA <hello@example.com>; empty = smtp_user
     email_code_minutes: int = 10
 
+    # Continue with Google. Empty = the button says it is not available.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
     # Trip planner. Empty keys are fine: each service then falls back to built-in mock data,
     # so the whole pipeline runs (and can be demoed) before real keys are added.
     gemini_api_key: str = ""

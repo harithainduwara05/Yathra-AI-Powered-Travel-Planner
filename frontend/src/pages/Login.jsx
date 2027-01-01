@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { ArrowRight, Lock, Mail } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
 import { useLoginIntro } from '../context/loginIntro'
+
+// ?google=… from backend/app/routers/google_auth.py
+const GOOGLE_PROBLEMS = {
+  cancelled: 'Google login was cancelled. You can try again or use your password.',
+  expired: 'That took too long. Please try Google again.',
+  failed: 'Google login did not work. Please try again or use your password.',
+  off: 'Google login is not available right now. Please use your email and password.',
+}
 
 export default function Login({ portal = 'traveller' }) {
   const { login } = useAuth()
@@ -13,12 +21,20 @@ export default function Login({ portal = 'traveller' }) {
   const location = useLocation()
   const isPartnerPortal = portal === 'partner'
   const [form, setForm] = useState({ email: location.state?.email ?? '', password: '' })
-  const [error, setError] = useState('')
+  const [params] = useSearchParams()
+  const google = params.get('google')
+  const [error, setError] = useState(google === 'other-role'
+    ? isPartnerPortal
+      ? 'This Google account belongs to a traveller account. Use another Google account, or log in on the traveller page.'
+      : 'This Google account belongs to a partner account. Use another Google account, or log in on the partner page.'
+    : GOOGLE_PROBLEMS[google] ?? '')
   const [busy, setBusy] = useState(false)
   const [exiting, setExiting] = useState(false)
   const playIntro = useLoginIntro()
 
-  const notice = location.state?.passwordReset
+  const notice = google === 'secured'
+    ? 'We found your account. Its old password was set before we checked emails, so we removed it to keep you safe. Continue with Google once more to log in.'
+    : location.state?.passwordReset
     ? 'Your password was changed. Log in with the new one.'
     : location.state?.roleMismatch
     ? isPartnerPortal
@@ -102,7 +118,7 @@ export default function Login({ portal = 'traveller' }) {
           {busy ? 'Logging in…' : <>Login <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
         </Button>
       </form>
-      <SocialAuth label="Continue with Google" />
+      <SocialAuth label="Continue with Google" role={portal} page={location.state?.from?.pathname} />
     </AuthLayout>
   )
 }

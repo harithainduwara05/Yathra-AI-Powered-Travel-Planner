@@ -8,7 +8,7 @@ from sqlalchemy import inspect, text
 
 from .config import get_settings
 from .database import Base, engine
-from .routers import auth, bookings, chat, explore, news, partners, places, profile, trips
+from .routers import auth, bookings, chat, explore, google_auth, news, partners, places, profile, trips
 
 
 def _ensure_user_role_column() -> None:
@@ -42,6 +42,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(google_auth.router)
 app.include_router(profile.router)
 app.include_router(trips.router)
 app.include_router(places.router)
