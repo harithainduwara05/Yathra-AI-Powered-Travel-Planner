@@ -1,4 +1,4 @@
-import { Mail, MapPin, Phone } from 'lucide-react'
+import { Mail, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from './BrandIcons'
@@ -80,8 +80,7 @@ export default function Footer({
           <h3 className="text-sm font-bold uppercase tracking-wider text-white">Contact</h3>
           <ul className="mt-5 space-y-4 text-sm">
             <li className="flex gap-3"><MapPin className="h-5 w-5 shrink-0 text-brand-400" />University of Colombo, Colombo 07, Sri Lanka</li>
-            <li className="flex gap-3"><Mail className="h-5 w-5 shrink-0 text-brand-400" /><a href="mailto:hello@yathra.lk" className="hover:text-brand-300">hello@yathra.lk</a></li>
-            <li className="flex gap-3"><Phone className="h-5 w-5 shrink-0 text-brand-400" />+94 11 000 0000</li>
+            <li className="flex gap-3"><Mail className="h-5 w-5 shrink-0 text-brand-400" /><a href="mailto:yathraaipoweredtravelplanner@gmail.com" className="min-w-0 break-all hover:text-brand-300">yathraaipoweredtravelplanner@gmail.com</a></li>
           </ul>
         </address>
       </div>
