@@ -3,7 +3,8 @@
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-key-at-least-32-chars")
@@ -91,6 +92,22 @@ class TripDateTests(unittest.TestCase):
                 return datetime(2027, 1, 1, 19, 0, tzinfo=timezone.utc).astimezone(tz)
         with patch.object(dates, "datetime", Clock):
             self.assertEqual(dates.today().isoformat(), "2027-01-02")
+
+
+class SriLankanDayTests(unittest.TestCase):
+    """Just after midnight in Sri Lanka it is still the day before on a server that runs on UTC."""
+
+    def test_no_code_uses_the_day_of_the_server(self):
+        app = Path(dates.__file__).parent
+        users = [str(p.relative_to(app)) for p in app.rglob("*.py") if "date.today(" in p.read_text(encoding="utf-8")]
+        self.assertEqual(users, [])
+
+    def test_today(self):
+        for utc, day in (("2027-01-01T18:29", 1), ("2027-01-01T18:31", 2), ("2027-01-01T23:59", 2)):
+            clock = MagicMock(wraps=datetime)
+            clock.now = lambda tz: datetime.fromisoformat(utc + "+00:00").astimezone(tz)
+            with patch.object(dates, "datetime", clock):
+                self.assertEqual(dates.today().day, day, utc)
 
 
 if __name__ == "__main__":

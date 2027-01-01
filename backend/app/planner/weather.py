@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
+from ..dates import today as sri_lanka_today
 from . import geo
 
 log = logging.getLogger(__name__)
@@ -90,7 +91,7 @@ def _forecast(slug: str, start: date, end: date) -> list[dict]:
 
 def trip_weather(slugs: list[str], start: date, end: date) -> tuple[dict[str, dict], str]:
     """{slug: {"source", "days": [...]}} for each stop, plus the overall source label."""
-    today = date.today()
+    today = sri_lanka_today()
     in_range = start <= today + timedelta(days=FORECAST_DAYS - 1) and end >= today
     result, sources = {}, set()
     for slug in slugs:

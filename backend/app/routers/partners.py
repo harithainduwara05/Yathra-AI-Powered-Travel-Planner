@@ -3,7 +3,6 @@
 import io
 import logging
 import uuid
-from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -15,6 +14,7 @@ from ..availability import Availability
 from ..catalog import PARTNER_CATEGORIES
 from ..config import get_settings
 from ..database import get_db
+from ..dates import today
 from ..models import (
     PartnerBlock, PartnerBooking, PartnerBusiness, PartnerRecommendation, PartnerReview, PartnerService, User,
 )
@@ -118,7 +118,7 @@ def _business_out(businesses: list[PartnerBusiness], db: Session) -> list[Busine
     services = db.scalars(select(PartnerService).where(PartnerService.business_id.in_(ids)).order_by(PartnerService.id)).all()
     sids = [s.id for s in services]
     blocks = db.scalars(select(PartnerBlock).where(
-        PartnerBlock.service_id.in_(sids), PartnerBlock.end_date >= date.today()).order_by(PartnerBlock.start_date)).all()
+        PartnerBlock.service_id.in_(sids), PartnerBlock.end_date >= today()).order_by(PartnerBlock.start_date)).all()
     counts = dict(db.execute(select(PartnerRecommendation.service_id, func.count()).where(
         PartnerRecommendation.service_id.in_(sids)).group_by(PartnerRecommendation.service_id)).all())
     ratings = reviews.summaries(db, ids)
@@ -209,7 +209,7 @@ def delete_service(service_id: int, user: User = Depends(require_partner), db: S
     s, _ = _own_service(service_id, user, db)
     open_bookings = db.scalar(select(func.count()).select_from(PartnerBooking).where(
         PartnerBooking.service_id == s.id, PartnerBooking.status.in_(("pending", "accepted")),
-        PartnerBooking.end_date >= date.today()))
+        PartnerBooking.end_date >= today()))
     if open_bookings:
         raise HTTPException(status.HTTP_409_CONFLICT, "This service has open bookings. Pause it instead of deleting it.")
     old = list(s.images)
@@ -276,7 +276,7 @@ def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(r
     if booking.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, f"This request is already {booking.status}")
     if data.status == "accepted":
-        if booking.end_date < date.today():
+        if booking.end_date < today():
             raise HTTPException(status.HTTP_409_CONFLICT, "These dates have already passed")
         free = service and Availability(db, [service.id], booking.start_date, booking.end_date).fits(
             service, booking.start_date, booking.end_date, booking.guests)

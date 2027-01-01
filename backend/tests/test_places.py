@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app import reviews  # noqa: E402
 from app.database import Base  # noqa: E402
+from app.dates import today  # noqa: E402
 from app.models import PartnerBooking, PartnerBusiness, PartnerService, User  # noqa: E402
 from app.partner_schemas import BookingIn, ReviewIn  # noqa: E402
 from app.planner import google_places, places  # noqa: E402
@@ -25,7 +26,7 @@ from app.planner.partners import match  # noqa: E402
 from app.routers import bookings, explore  # noqa: E402
 
 ELLA = (6.8667, 81.0466)
-TODAY = date.today()
+TODAY = today()
 START = TODAY + timedelta(days=30)
 
 

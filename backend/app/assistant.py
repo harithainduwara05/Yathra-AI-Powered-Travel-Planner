@@ -153,7 +153,7 @@ def _slugs(values) -> list[str]:
 
 
 def list_destinations(month: int | None = None, **_) -> dict:
-    month = month if isinstance(month, int) and 1 <= month <= 12 else date.today().month
+    month = month if isinstance(month, int) and 1 <= month <= 12 else sri_lanka_today().month
     return {
         "month": month,
         "holiday_peak_month": month in budget.PEAK_MONTHS,

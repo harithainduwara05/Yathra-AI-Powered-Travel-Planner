@@ -10,6 +10,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .dates import today as sri_lanka_today
 from .models import PartnerBooking, PartnerReview, User
 
 PRIOR_RATING = 4.0
@@ -37,7 +38,7 @@ def weighted(summary: dict | None, prior: float = PRIOR_RATING, prior_count: int
 
 def reviewable(booking: PartnerBooking, today: date | None = None) -> bool:
     """A booking can be rated once the partner accepted it and the stay or visit has begun."""
-    return booking.status == "accepted" and booking.start_date <= (today or date.today())
+    return booking.status == "accepted" and booking.start_date <= (today or sri_lanka_today())
 
 
 def recent(db: Session, business_id: int, limit: int = 20) -> list[dict]:

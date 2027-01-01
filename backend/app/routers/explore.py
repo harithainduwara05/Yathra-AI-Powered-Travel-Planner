@@ -12,6 +12,7 @@ from ..availability import Availability
 from ..catalog import PARTNER_CATEGORIES
 from ..config import get_settings
 from ..database import get_db
+from ..dates import today
 from ..models import PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, User
 from ..planner import google_places
 from ..planner.partners import nearest_destination
@@ -44,8 +45,8 @@ def partner_place(
 
     quotes = {}
     if start is not None:
-        if start < date.today():
-            start = date.today()
+        if start < today():
+            start = today()
         last = end if end and end > start else start + timedelta(days=1)
         if (last - start).days > 60:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Dates can be at most 60 days apart")

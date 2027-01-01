@@ -1,7 +1,5 @@
 """The traveller's side of partner bookings: ask, list, cancel and rate. The partner answers in routers/partners.py."""
 
-from datetime import date
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,6 +7,7 @@ from sqlalchemy.orm import Session
 from .. import booking_news, reviews
 from ..availability import Availability, open_on, price, units_needed
 from ..database import get_db
+from ..dates import today
 from ..models import PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, Trip, User
 from ..partner_schemas import BookingIn, ReviewIn, TravellerBookingOut
 from ..security import require_traveller
@@ -54,7 +53,7 @@ def request_booking(data: BookingIn, user: User = Depends(require_traveller), db
     end = data.end_date or data.start_date
     if service.unit in ("person", "group"):
         end = data.start_date
-    if data.start_date < date.today():
+    if data.start_date < today():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The start date has passed")
     if end < data.start_date or (service.unit == "night" and end == data.start_date):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The end date must be after the start date")
