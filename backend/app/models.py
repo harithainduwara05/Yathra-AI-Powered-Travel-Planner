@@ -276,3 +276,13 @@ class ChatUsage(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     messages: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PlanUsage(Base):
+    """How many AI trip plans a user made on a day (Sri Lanka time)."""
+
+    __tablename__ = "plan_usage"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    plans: Mapped[int] = mapped_column(Integer, default=0)

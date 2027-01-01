@@ -88,6 +88,7 @@ export const api = {
   updateTrip: (id, payload) => request(`/api/trips/${id}`, { method: 'PUT', body: payload, auth: true }),
   deleteTrip: (id) => request(`/api/trips/${id}`, { method: 'DELETE', auth: true }),
   planTrip: (id, options = {}) => request(`/api/trips/${id}/plan`, { method: 'POST', body: options, auth: true }),
+  planUsage: () => request('/api/trips/plan-usage', { auth: true }),
   savedPlan: (id) => request(`/api/trips/${id}/plan`, { auth: true }),
   nearbyPlaces: (id) => request(`/api/trips/${id}/nearby`, { auth: true }),
 

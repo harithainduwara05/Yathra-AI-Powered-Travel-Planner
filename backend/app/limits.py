@@ -1,4 +1,4 @@
-"""Limits that protect accounts and the Gemini quota: failed logins, and chat messages a day.
+"""Limits that protect accounts and the Gemini quota: failed logins, and chat messages and trip plans a day.
 
 Counted in the database, so they survive a restart and are shared by all server processes.
 The numbers come from backend/.env.
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .dates import today
-from .models import ChatUsage, LoginAttempt
+from .models import ChatUsage, LoginAttempt, PlanUsage
 
 # People can share an address (a home, a campus), so it gets more tries than one account does
 ATTEMPTS_PER_IP = 4
@@ -66,28 +66,29 @@ def forget_logins(db: Session, email: str) -> None:
     db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
 
 
-# ---------- Chat (the messages start again at midnight in Sri Lanka) ----------
+# ---------- Chat messages and trip plans a day (both start again at midnight in Sri Lanka) ----------
+# `count` is the column that counts: ChatUsage.messages or PlanUsage.plans
 
-def chat_usage(db: Session, user_id: int) -> dict:
-    limit = get_settings().chat_daily_limit
+def _usage(db: Session, count, limit: int, user_id: int) -> dict:
     if limit <= 0:
         return {"limit": None, "left": None}  # no limit
-    used = db.scalar(select(ChatUsage.messages).where(ChatUsage.user_id == user_id, ChatUsage.day == today())) or 0
+    row = count.class_
+    used = db.scalar(select(count).where(row.user_id == user_id, row.day == today())) or 0
     return {"limit": limit, "left": max(0, limit - used)}
 
 
-def use_chat_message(db: Session, user_id: int) -> date:
-    """Take one message from today's allowance, or 429. One UPDATE, so two at once cannot both take the last."""
-    limit, day = get_settings().chat_daily_limit, today()
-    take = update(ChatUsage).where(ChatUsage.user_id == user_id, ChatUsage.day == day)
+def _take(db: Session, count, limit: int, user_id: int, used_up: str) -> date:
+    """Take one from today's allowance, or 429. One UPDATE, so two at once cannot both take the last."""
+    row, day = count.class_, today()
+    take = update(row).where(row.user_id == user_id, row.day == day)
     if limit > 0:
-        take = take.where(ChatUsage.messages < limit)
-    take = take.values(messages=ChatUsage.messages + 1).execution_options(synchronize_session=False)
+        take = take.where(count < limit)
+    take = take.values({count: count + 1}).execution_options(synchronize_session=False)
 
     taken = db.execute(take).rowcount
     if not taken:
         try:
-            db.add(ChatUsage(user_id=user_id, day=day, messages=1))
+            db.add(row(user_id=user_id, day=day, **{count.key: 1}))
             db.commit()
             return day
         except IntegrityError:  # there is a row: used up, or another request just made it
@@ -95,18 +96,45 @@ def use_chat_message(db: Session, user_id: int) -> date:
             taken = db.execute(take).rowcount
     db.commit()
     if not taken:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            f"You have used all {limit} YATHRA AI messages for today. You can chat again after midnight.",
-        )
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, used_up)
     return day
+
+
+def _give_back(db: Session, count, user_id: int, day: date) -> None:
+    row = count.class_
+    db.rollback()
+    db.execute(
+        update(row).where(row.user_id == user_id, row.day == day, count > 0)
+        .values({count: count - 1}).execution_options(synchronize_session=False)
+    )
+    db.commit()
+
+
+def chat_usage(db: Session, user_id: int) -> dict:
+    return _usage(db, ChatUsage.messages, get_settings().chat_daily_limit, user_id)
+
+
+def use_chat_message(db: Session, user_id: int) -> date:
+    limit = get_settings().chat_daily_limit
+    return _take(db, ChatUsage.messages, limit, user_id,
+                 f"You have used all {limit} YATHRA AI messages for today. You can chat again after midnight.")
 
 
 def return_chat_message(db: Session, user_id: int, day: date) -> None:
     """The AI did not answer, so the message does not count."""
-    db.rollback()
-    db.execute(
-        update(ChatUsage).where(ChatUsage.user_id == user_id, ChatUsage.day == day, ChatUsage.messages > 0)
-        .values(messages=ChatUsage.messages - 1).execution_options(synchronize_session=False)
-    )
-    db.commit()
+    _give_back(db, ChatUsage.messages, user_id, day)
+
+
+def plan_usage(db: Session, user_id: int) -> dict:
+    return _usage(db, PlanUsage.plans, get_settings().plan_daily_limit, user_id)
+
+
+def use_plan(db: Session, user_id: int) -> date:
+    limit = get_settings().plan_daily_limit
+    return _take(db, PlanUsage.plans, limit, user_id,
+                 f"You have made all {limit} trip plans for today. You can plan again after midnight.")
+
+
+def return_plan(db: Session, user_id: int, day: date) -> None:
+    """No plan was made, so it does not count."""
+    _give_back(db, PlanUsage.plans, user_id, day)

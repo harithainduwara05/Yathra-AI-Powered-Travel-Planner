@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BedDouble, CalendarDays, Car, CloudRain, Lightbulb, MapPinned, Route, SlidersHorizontal, TriangleAlert, Van, Wallet } from 'lucide-react'
+import { BedDouble, CalendarDays, Car, CloudRain, Hourglass, Lightbulb, MapPinned, Route, SlidersHorizontal, TriangleAlert, Van, Wallet } from 'lucide-react'
 import { Alert } from '../AuthLayout'
 import Button from '../ui/Button'
 import { Select } from '../ui/Field'
@@ -31,6 +31,8 @@ const VEHICLES = [
   { value: 'Flat_Roof_Van', label: 'Van (up to 9)' },
   { value: 'High_Roof_Van', label: 'High-roof van (up to 14)' },
 ]
+
+const FEW_LEFT = 3 // from here on, say how many plans are left today
 
 /** The answer in four numbers; each opens the tab that explains it. */
 function Summary({ plan, route, onOpen }) {
@@ -75,6 +77,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
   const [dayNo, setDayNo] = useState(1)
   const [picked, setPicked] = useState(null) // route shown on the map; null = the recommended one
   const [restoring, setRestoring] = useState(true)
+  const [usage, setUsage] = useState(null) // plans left today
 
   // The last plan is saved on the server, so it comes back after a refresh
   useEffect(() => {
@@ -92,12 +95,18 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
     return () => { live = false }
   }, [trip.id])
 
+  useEffect(() => { api.planUsage().then(setUsage).catch(() => {}) }, []) // only a hint: the server decides
+
   /** Plan the trip; with a fix, change its dates or stops first. */
   async function generate(fix) {
     setLoading(true)
     setError('')
     try {
       if (fix) {
+        // The change drops the old plan, so first make sure a new one can be made
+        const now = await api.planUsage()
+        setUsage(now)
+        if (now.left === 0) return
         const dropped = new Set(fix.drop.map((s) => s.slug))
         const changed = await api.updateTrip(trip.id, {
           ...trip,
@@ -109,6 +118,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
       }
       const next = await api.planTrip(trip.id, { vehicle: vehicle || null, departure_time: departure })
       setPlan(next)
+      setUsage(next.usage)
       setPicked(null)
       setTab('days')
       setDayNo(1)
@@ -116,12 +126,14 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
       onPlanned?.(next)
     } catch (err) {
       setError(err.message)
+      if (err.status === 429) api.planUsage().then((now) => { setUsage(now); if (now.left === 0) setError('') }).catch(() => {})
     } finally {
       setLoading(false)
     }
   }
 
   const slow = useSlow(loading)
+  const usedUp = usage?.left === 0
   const over = trip.end_date < todayISO() // only the plan it had can be shown
   const best = plan?.routes.find((r) => r.id === plan.recommended_route_id)
   const selectedId = plan?.routes.some((r) => r.id === picked) ? picked : plan?.recommended_route_id
@@ -166,12 +178,20 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
               className="h-12 w-full rounded-2xl border border-white/80 bg-white/70 px-4 text-[15px] text-ink outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-500/15"
             />
           </label>
-          <Button onClick={() => generate()} disabled={loading || !departure}>
+          <Button onClick={() => generate()} disabled={loading || usedUp || !departure}>
             <Route className="h-4 w-4" />{loading ? 'Planning…' : plan ? 'Plan again' : 'Plan my trip'}
           </Button>
         </div>
       )}
 
+      {!over && usage?.limit && usage.left <= FEW_LEFT && (
+        <p role="status" className="mt-4 flex gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-sm text-amber-800">
+          <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+          {usedUp
+            ? `You have made all ${usage.limit} trip plans for today. You can plan again after midnight.`
+            : `${usage.left} AI plan${usage.left > 1 ? 's' : ''} left today. You can make up to ${usage.limit} a day.`}
+        </p>
+      )}
       {slow && (
         <p role="status" className="mt-4 text-sm text-ink-soft">
           Still working on your plan. It can take longer when many people are planning, so please keep this page open.
@@ -182,7 +202,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
 
       {plan && (
         <div aria-busy={loading} className={`mt-5 flex flex-col gap-4 transition ${loading ? 'pointer-events-none opacity-50' : ''}`}>
-          {!over && <Feasibility check={plan.feasibility} trip={trip} busy={loading} onFix={generate} />}
+          {!over && <Feasibility check={plan.feasibility} trip={trip} busy={loading || usedUp} onFix={generate} />}
           {plan.warnings.map((w) => (
             <p key={w} className="flex gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-sm text-amber-800">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />{w}

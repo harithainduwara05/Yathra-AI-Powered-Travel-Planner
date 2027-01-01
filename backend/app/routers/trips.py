@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .. import ai_pool
+from .. import ai_pool, limits
 from ..config import get_settings
 from ..database import get_db
 from ..dates import check_trip_dates, today
@@ -53,6 +53,12 @@ def create_trip(data: TripIn, user: User = Depends(require_traveller), db: Sessi
     return trip
 
 
+@router.get("/plan-usage")
+def plan_usage(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    """Trip plans left today; both null when there is no limit."""
+    return limits.plan_usage(db, user.id)
+
+
 @router.get("/{trip_id}", response_model=TripOut)
 def get_trip(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
     return _own_trip(trip_id, user, db)
@@ -90,7 +96,7 @@ async def plan(trip_id: int, options: PlanOptions | None = None, user: User = De
 
     Each outside service (Google Routes, Open-Meteo, Gemini) falls back to built-in estimates when
     its key is missing or it fails, and the response's `sources` says which one was used.
-    When many people plan at once, it waits for its turn.
+    429 when the user has no plans left today. When many people plan at once, it waits for its turn.
     """
     return await ai_pool.run(db, lambda: make_plan(trip_id, options, user, db))
 
@@ -102,11 +108,16 @@ def make_plan(trip_id: int, options: PlanOptions | None, user: User, db: Session
     options = options or PlanOptions()
     prefs = db.get(UserPreferences, user.id)
     style = options.travel_style or (prefs.travel_style if prefs else "comfort")
+    user_id = user.id
+    day = limits.use_plan(db, user_id)
     try:
         result = plan_trip(trip, style, options.vehicle, options.departure_time, db=db)
-    except FileNotFoundError as exc:
-        log.exception("Budget model missing")
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The cost model is not available on the server") from exc
+    except Exception as exc:
+        limits.return_plan(db, user_id, day)
+        if isinstance(exc, FileNotFoundError):
+            log.exception("Budget model missing")
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The cost model is not available on the server") from exc
+        raise
     # Keep it, so the plan is still there after a refresh (replaces any earlier plan)
     saved = db.get(TripPlan, trip.id)
     if saved is None:
@@ -119,7 +130,7 @@ def make_plan(trip_id: int, options: PlanOptions | None, user: User, db: Session
     for service_id in {p["service_id"] for p in result["partners"]["picks"]}:
         db.add(PartnerRecommendation(trip_id=trip.id, service_id=service_id))
     db.commit()
-    return {**result, "options": options.model_dump()}
+    return {**result, "options": options.model_dump(), "usage": limits.plan_usage(db, user_id)}
 
 
 @router.get("/{trip_id}/plan")
