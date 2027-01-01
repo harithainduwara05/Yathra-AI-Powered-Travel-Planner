@@ -1,11 +1,13 @@
 """Continue with Google: /start sends the browser to Google, /callback logs the person in.
 
+Afterwards the login page opens as ?google=ok&page=…, plays the same animation as after a password and goes on.
 A new person gets an account. Someone whose email already has an account gets that one.
 Problems go back to the login page as ?google=<reason>, which pages/Login.jsx explains.
 """
 
 import re
 import secrets
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -99,7 +101,8 @@ def callback(request: Request, state: str = "", code: str = "", error: str = "",
     if user is None:
         return problem(reason)
 
-    res = _go(site + asked["page"])
+    query = {"google": "ok", "page": asked["page"], **({"new": "1"} if reason == "new" else {})}
+    res = _go(f"{site}{LOGIN[role]}?{urllib.parse.urlencode(query)}")
     res.delete_cookie(STATE_COOKIE, path="/api/auth/google")
     # No end date: it goes away with the browser, like a login with a password
     res.set_cookie(LOGIN_COOKIE, create_access_token(user), path="/", samesite="strict", secure=own.startswith("https://"))
@@ -112,7 +115,8 @@ def _no_password() -> str:
 
 
 def find_or_create(db: Session, person: dict, role: str) -> tuple[User | None, str]:
-    """(user, "") or (None, reason)."""
+    """(user, "new" or "") or (None, reason)."""
+    new = ""
     proof = db.scalar(select(EmailProof).where(EmailProof.google_sub == person["sub"]))
     if proof:
         user = db.get(User, proof.user_id)
@@ -127,6 +131,7 @@ def find_or_create(db: Session, person: dict, role: str) -> tuple[User | None, s
         user = User(full_name=person["name"], email=person["email"], hashed_password=_no_password(), role=role)
         db.add(user)
         db.flush()
+        new = "new"
     elif proof is None:
         # Made before emails were checked, so someone else may have set this password. Remove it, or they
         # would share the account with the real owner of the address.
@@ -139,4 +144,4 @@ def find_or_create(db: Session, person: dict, role: str) -> tuple[User | None, s
     else:
         proof.google_sub = person["sub"]
     db.commit()
-    return user, ""
+    return user, new

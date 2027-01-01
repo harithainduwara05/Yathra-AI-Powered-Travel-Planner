@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Lock, Mail } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
@@ -16,7 +16,7 @@ const GOOGLE_PROBLEMS = {
 }
 
 export default function Login({ portal = 'traveller' }) {
-  const { login } = useAuth()
+  const { login, user, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const isPartnerPortal = portal === 'partner'
@@ -47,6 +47,30 @@ export default function Login({ portal = 'traveller' }) {
     setForm((f) => ({ ...f, [name]: value }))
   }
 
+  // Logged in: the logo drops, the form breaks apart, then the page loads (LoginIntroContext)
+  const enter = useCallback(async (target, greeting) => {
+    const logo = document.querySelector('.auth-card [data-logo-mark]')?.getBoundingClientRect()
+    setExiting(true)
+    await playIntro(logo, greeting)
+    navigate(target, { replace: true })
+  }, [playIntro, navigate])
+
+  // Back from Google with a login cookie: AuthContext loads the user, then the same animation plays
+  const fromGoogle = google === 'ok'
+  const googleLost = fromGoogle && !loading && !user
+  const waiting = busy || (fromGoogle && !googleLost)
+  const entered = useRef(false)
+  const home = isPartnerPortal ? '/partners/dashboard' : '/dashboard'
+  const wanted = params.get('page') ?? ''
+  const googleTarget = wanted === home || wanted.startsWith(`${home}/`) ? wanted : home
+  const greeting = params.get('new') ? 'Welcome' : undefined
+  useEffect(() => {
+    if (!fromGoogle || !user || entered.current) return
+    // Let the card finish appearing first, so the animation starts exactly on the logo
+    const timer = setTimeout(() => { entered.current = true; enter(googleTarget, greeting) }, 600)
+    return () => clearTimeout(timer)
+  }, [fromGoogle, user, enter, googleTarget, greeting])
+
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
@@ -58,15 +82,11 @@ export default function Login({ portal = 'traveller' }) {
       setBusy(false)
       return
     }
-    // Logged in: the logo drops, the form breaks apart, then the dashboard loads (LoginIntroContext)
-    const logo = document.querySelector('.auth-card [data-logo-mark]')?.getBoundingClientRect()
-    setExiting(true)
-    await playIntro(logo)
     const from = location.state?.from?.pathname
     const target = isPartnerPortal
       ? (from?.startsWith('/partners') ? from : '/partners/dashboard')
       : (from && !from.startsWith('/partners') ? from : '/dashboard')
-    navigate(target, { replace: true })
+    enter(target)
   }
 
   const layoutProps = isPartnerPortal
@@ -100,7 +120,7 @@ export default function Login({ portal = 'traveller' }) {
     <AuthLayout {...layoutProps} exiting={exiting}>
       <form onSubmit={onSubmit} className="flex flex-col gap-[var(--gap)]">
         {!error && notice && <Alert tone="info">{notice}</Alert>}
-        <Alert>{error}</Alert>
+        <Alert>{error || (googleLost && GOOGLE_PROBLEMS.failed)}</Alert>
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="current-password" placeholder="Enter your password" required value={form.password} onChange={onChange} />
 
@@ -114,8 +134,8 @@ export default function Login({ portal = 'traveller' }) {
           </Link>
         </div>
 
-        <Button type="submit" disabled={busy} className="mt-[var(--label-gap)] !h-[var(--field-h)] w-full">
-          {busy ? 'Logging in…' : <>Login <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
+        <Button type="submit" disabled={waiting} className="mt-[var(--label-gap)] !h-[var(--field-h)] w-full">
+          {waiting ? 'Logging in…' : <>Login <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
         </Button>
       </form>
       <SocialAuth label="Continue with Google" role={portal} page={location.state?.from?.pathname} />

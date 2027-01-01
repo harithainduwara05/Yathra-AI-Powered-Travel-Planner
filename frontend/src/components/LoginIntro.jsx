@@ -32,7 +32,7 @@ function Glyph({ routeRef, pinRef }) {
   )
 }
 
-export default function LoginIntro({ rect, onNavigate, onDone }) {
+export default function LoginIntro({ rect, greeting, onNavigate, onDone }) {
   const { user } = useAuth()
   const backdrop = useRef(null)
   const mover = useRef(null)
@@ -147,7 +147,7 @@ export default function LoginIntro({ rect, onNavigate, onDone }) {
       </div>
 
       <div ref={text} className="absolute left-1/2 top-[calc(50%+min(25vmin,9rem)+1.5rem)] w-max text-center text-white opacity-0">
-        <p className="text-2xl font-extrabold tracking-tight sm:text-3xl">Welcome back{first ? `, ${first}` : ''}!</p>
+        <p className="text-2xl font-extrabold tracking-tight sm:text-3xl">{greeting}{first ? `, ${first}` : ''}!</p>
         <p className="mt-1 text-sm font-semibold tracking-[0.2em] text-white/75 uppercase">Your journey begins…</p>
       </div>
     </div>

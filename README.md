@@ -439,7 +439,7 @@ because the server has only 1 GB of memory.
 | POST | `/api/auth/forgot-password/verify` | none | `{email, code}` | `{reset_token}` (15 minutes, works once); `400` if the code is wrong or no longer works |
 | POST | `/api/auth/forgot-password/reset` | none | `{reset_token, new_password}` | `{role}`; ends every login of the account and its login lock. `400` if the token expired or was used |
 | GET | `/api/auth/google/start` | none | `?role&page&site` | redirect to Google |
-| GET | `/api/auth/google/callback` | none | from Google | sets the login cookie and opens the site, or the login page with `?google=<problem>` |
+| GET | `/api/auth/google/callback` | none | from Google | sets the login cookie and opens the login page: `?google=ok&page=…` plays the login animation and goes on, `?google=<problem>` explains what went wrong |
 | POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
@@ -676,6 +676,12 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: Login animation after Google too
+- **Google login now ends on the login page** (`?google=ok`), which plays the same logo animation as a password login and
+  then opens the dashboard. New people read "Welcome", others "Welcome back". (`routers/google_auth.py`, `pages/Login.jsx`)
+- **Verified:** 93 backend tests; traveller, partner (phone size), returning user and reduced motion in headless Chrome
+  with a stand-in for Google; lint and build clean.
 
 ### 2027-01-01: Continue with Google
 - **Added** Google login for travellers and partners (`app/google_login.py`, `routers/google_auth.py`, table `email_proofs`).

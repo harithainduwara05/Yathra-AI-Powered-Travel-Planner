@@ -46,7 +46,14 @@ class GoogleLoginTests(unittest.TestCase):
         res = google_auth.callback(request, **{"state": query["state"], "code": "c", "error": "", "db": self.db, **kw})
         cookies = [v.decode() for k, v in res.raw_headers if k == b"set-cookie"]
         login = next((c for c in cookies if c.startswith("jp_token=")), None)
-        return res.headers["location"].removeprefix(SITE), login
+        where = urlsplit(res.headers["location"])
+        query = {k: v[0] for k, v in parse_qs(where.query).items()}
+        self.new = query.get("new")
+        if query["google"] != "ok":
+            return res.headers["location"].removeprefix(SITE), login
+        # The login page plays its animation, then opens this page
+        self.assertEqual(where.path, "/partners/login" if query["page"].startswith("/partners") else "/login")
+        return f"{where.scheme}://{where.netloc}{query['page']}".removeprefix(SITE), login
 
     def go(self, role="traveller", **claims):
         return self.finish(self.start(role=role)[1], claims=claims)
@@ -69,13 +76,14 @@ class GoogleLoginTests(unittest.TestCase):
 
     def test_new_person_then_again(self):
         where, login = self.go()
-        self.assertEqual(where, "/dashboard")
+        self.assertEqual((where, self.new), ("/dashboard", "1"))
         self.assertIn("SameSite=strict", login)
         self.assertNotIn("Max-Age", login)
         user = self.db.scalar(select(User))
         self.assertEqual((user.email, user.full_name, user.role), ("new@example.com", "New Person", "traveller"))
         # Google's id counts, so a changed address still opens the same account
         self.assertEqual(self.go(email="moved@example.com")[0], "/dashboard")
+        self.assertIsNone(self.new)
         self.assertEqual(self.users(), 1)
 
     def test_partner(self):
