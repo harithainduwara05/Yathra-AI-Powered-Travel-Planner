@@ -15,6 +15,7 @@ import Input, { Checkbox } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/States'
 import { useAuth } from '../../context/AuthContext'
 import { api, mediaUrl } from '../../lib/api'
+import { nameProblem } from '../../lib/name'
 import { passwordProblem } from '../../lib/password'
 import {
   CATEGORIES, categoryOf, checkDetails, checkLocation, checkService, emptyBusiness, emptyService, featureLabel, servicePayload, unitShort,
@@ -60,6 +61,7 @@ function Account() {
   const createAccount = (code) => register(form.full_name, form.email, form.password, 'partner', code)
   async function submit(e) {
     e.preventDefault()
+    if (nameProblem(form.full_name)) return setError(nameProblem(form.full_name))
     if (passwordProblem(form.password)) return setError(passwordProblem(form.password))
     if (!form.terms) return setError('Please accept the terms to continue.')
     setBusy(true)

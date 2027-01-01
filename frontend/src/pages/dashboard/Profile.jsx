@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/ui/States'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { api } from '../../lib/api'
+import { nameProblem } from '../../lib/name'
 import { passwordProblem } from '../../lib/password'
 import { initials, INTERESTS, LANGUAGES, TRAVEL_STYLES } from '../../lib/travel'
 
@@ -61,11 +62,11 @@ function AccountCard() {
         </div>
       </div>
       <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-        <Input label="Full name" icon={User} value={name} maxLength={120} required onChange={(e) => { setName(e.target.value); reset() }} />
+        <Input label="Full name" icon={User} value={name} maxLength={120} required onChange={(e) => { setName(e.target.value); reset() }} error={name !== user.full_name ? nameProblem(name) : ''} />
         <Input label="Email address" icon={Mail} value={user.email} disabled readOnly />
         {state.error && <Alert>{state.error}</Alert>}
         <div className="flex items-center gap-4">
-          <Button type="submit" size="sm" disabled={state.busy || !name.trim() || name.trim() === user.full_name}>
+          <Button type="submit" size="sm" disabled={state.busy || nameProblem(name) || name.trim() === user.full_name}>
             <Save className="h-4 w-4" />{state.busy ? 'Saving…' : 'Save name'}
           </Button>
           <Saved show={state.saved} />

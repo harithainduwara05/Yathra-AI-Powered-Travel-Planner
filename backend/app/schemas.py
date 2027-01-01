@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -21,8 +22,23 @@ def _check_password(v: str) -> str:
 NewPassword = Annotated[str, Field(max_length=72), AfterValidator(_check_password)]
 
 
+def _check_name(v: str) -> str:
+    v = " ".join(v.split())
+    # Letters with their vowel signs, in any language (Sinhala also joins letters with U+200C and U+200D)
+    kinds = [unicodedata.category(c)[0] for c in v if c not in " .'’-\u200c\u200d"]
+    if kinds.count("L") < 2:
+        raise PydanticCustomError("name", "Enter your name, with at least 2 letters.")
+    if not set(kinds) <= {"L", "M"}:
+        raise PydanticCustomError("name", "A name can only have letters, spaces, dots, hyphens and apostrophes.")
+    return v
+
+
+# A person's name, as they type it. Names that come from Google are kept as they are.
+PersonName = Annotated[str, Field(max_length=120), AfterValidator(_check_name)]
+
+
 class UserCreate(BaseModel):
-    full_name: str = Field(min_length=1, max_length=120)
+    full_name: PersonName
     email: EmailStr
     password: NewPassword
     role: UserRole = "traveller"
@@ -115,7 +131,7 @@ class ProfileOut(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    full_name: str = Field(min_length=1, max_length=120)
+    full_name: PersonName
 
 
 class NotificationOut(BaseModel):
@@ -159,6 +175,12 @@ class TripIn(BaseModel):
     notes: str = Field(default="", max_length=2000)
 
     _start = field_validator("start_city")(_check_slug)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        return " ".join(v.split()) or "My trip"
+
     _interests = field_validator("interests")(_dedupe)
 
     @field_validator("destinations")

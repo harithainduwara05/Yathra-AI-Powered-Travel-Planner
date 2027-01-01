@@ -7,6 +7,7 @@ import Button from '../components/ui/Button'
 import { LegalLink, PasswordRules } from '../components/ui/AuthBits'
 import Input, { Checkbox } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
+import { nameProblem } from '../lib/name'
 import { passwordProblem } from '../lib/password'
 
 export default function Signup() {
@@ -26,6 +27,7 @@ export default function Signup() {
 
   function validate() {
     const er = {}
+    if (nameProblem(form.full_name)) er.full_name = nameProblem(form.full_name)
     if (passwordProblem(form.password)) er.password = passwordProblem(form.password)
     if (form.confirm !== form.password) er.confirm = 'Passwords do not match.'
     if (!form.terms) er.terms = 'Please accept the terms to continue.'
@@ -67,7 +69,7 @@ export default function Signup() {
       {emailCode.open ? <EmailCode flow={emailCode} onVerify={createAccount} /> : <>
       <form onSubmit={onSubmit} className="flex flex-col gap-[var(--gap)]">
         <Alert>{error}</Alert>
-        <Input label="Full name" icon={User} name="full_name" autoComplete="name" placeholder="Your full name" required value={form.full_name} onChange={onChange} />
+        <Input label="Full name" icon={User} name="full_name" autoComplete="name" placeholder="Your full name" required maxLength={120} value={form.full_name} onChange={onChange} error={errors.full_name} />
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <div className="grid gap-[var(--gap)] sm:grid-cols-2">
           <Input label="Password" icon={Lock} type="password" name="password" autoComplete="new-password" placeholder="Min. 8 chars" required maxLength={72} value={form.password} onChange={onChange} error={errors.password} />

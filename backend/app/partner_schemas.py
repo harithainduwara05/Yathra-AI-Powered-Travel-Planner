@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from .catalog import PARTNER_CATEGORIES, PARTNER_FEATURES, PARTNER_LANGUAGES
 from .schemas import Interest, _check_slug, _dedupe
@@ -13,6 +14,14 @@ Feature = Literal[tuple(PARTNER_FEATURES)]  # type: ignore[valid-type]
 Language = Literal[tuple(PARTNER_LANGUAGES)]  # type: ignore[valid-type]
 Unit = Literal["night", "day", "person", "group"]
 Phone = Annotated[str, Field(pattern=r"^\+?[0-9][0-9 ()-]{6,22}$")]
+
+
+def _check_digits(v: str) -> str:
+    if not 7 <= sum(c.isdigit() for c in v) <= 15:
+        raise PydanticCustomError("phone", "Enter a phone number with 7 to 15 digits.")
+    return v
+
+
 OptionalPhone = Annotated[str, Field(pattern=r"^(\+?[0-9][0-9 ()-]{6,22})?$")]
 Clock = Annotated[str, Field(pattern=r"^(([01]\d|2[0-3]):[0-5]\d)?$")]
 Name = Annotated[str, Field(min_length=2, max_length=120)]
@@ -132,7 +141,7 @@ class BookingIn(_Trimmed):
     start_date: date
     end_date: date | None = None  # defaults to the start date for services priced per person or group
     guests: int = Field(ge=1, le=500)
-    phone: Phone
+    phone: Annotated[Phone, AfterValidator(_check_digits)]
     message: str = Field(default="", max_length=1000)
 
 
