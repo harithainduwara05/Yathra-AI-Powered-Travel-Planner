@@ -7,13 +7,13 @@ import Input from './ui/Input'
 
 /** State of the "enter the code we emailed you" step. Kept by the page, so going back and forth sends no extra email. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useEmailCode() {
+export function useEmailCode(sendCode = api.sendEmailCode) {
   const [open, setOpen] = useState(false)
   const [sent, setSent] = useState(null) // { email, resendAt, minutes }
 
   /** Sends a code. Returns false when the server does not ask for one. */
   async function send(email) {
-    const { required, resend_seconds, expires_minutes } = await api.sendEmailCode(email)
+    const { required, resend_seconds, expires_minutes } = await sendCode(email)
     if (required) setSent({ email, resendAt: Date.now() + resend_seconds * 1000, minutes: expires_minutes })
     return required
   }
@@ -27,8 +27,8 @@ export function useEmailCode() {
   return { open, sent, send, start, close: () => setOpen(false) }
 }
 
-/** `onVerify(code)` creates the account; what it throws is shown here. */
-export default function EmailCode({ flow, onVerify }) {
+/** `onVerify(code)` does what the code is for; what it throws is shown here. */
+export default function EmailCode({ flow, onVerify, action = 'Verify and create account', back = 'Change details' }) {
   const { email, resendAt, minutes } = flow.sent
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -82,11 +82,11 @@ export default function EmailCode({ flow, onVerify }) {
         onChange={(e) => { setError(''); setCode(e.target.value.replace(/\D/g, '').slice(0, 6)) }}
       />
       <Button type="submit" disabled={busy} className="w-full">
-        {busy ? 'Please wait…' : <>Verify and create account <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
+        {busy ? 'Please wait…' : <>{action} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         <button type="button" onClick={flow.close} disabled={busy} className="inline-flex items-center gap-1.5 text-ink-soft hover:text-brand-700">
-          <ArrowLeft className="h-4 w-4" />Change details
+          <ArrowLeft className="h-4 w-4" />{back}
         </button>
         <button type="button" onClick={resend} disabled={busy || wait > 0} className="text-brand-700 hover:underline disabled:text-ink-muted disabled:no-underline">
           {wait > 0 ? `Send again in ${wait}s` : 'Send a new code'}

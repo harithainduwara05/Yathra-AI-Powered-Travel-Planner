@@ -9,10 +9,12 @@ import PhotoUpload from '../../components/partners/PhotoUpload'
 import ServiceFields from '../../components/partners/ServiceFields'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
+import { PasswordRules } from '../../components/ui/AuthBits'
 import Input, { Checkbox } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/States'
 import { useAuth } from '../../context/AuthContext'
 import { api, mediaUrl } from '../../lib/api'
+import { passwordProblem } from '../../lib/password'
 import {
   CATEGORIES, categoryOf, checkDetails, checkLocation, checkService, emptyBusiness, emptyService, featureLabel, servicePayload, unitShort,
 } from '../../lib/partners'
@@ -57,7 +59,7 @@ function Account() {
   const createAccount = (code) => register(form.full_name, form.email, form.password, 'partner', code)
   async function submit(e) {
     e.preventDefault()
-    if (form.password.length < 8) return setError('Use at least 8 characters for the password.')
+    if (passwordProblem(form.password)) return setError(passwordProblem(form.password))
     if (!form.terms) return setError('Please accept the terms to continue.')
     setBusy(true)
     try {
@@ -92,6 +94,7 @@ function Account() {
         <Input label="Your name" icon={User} name="full_name" autoComplete="name" required maxLength={120} value={form.full_name} onChange={onChange} />
         <Input label="Email address" icon={Mail} type="email" name="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={onChange} />
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="new-password" placeholder="Min. 8 characters" required maxLength={72} value={form.password} onChange={onChange} />
+        <PasswordRules value={form.password} />
         <Checkbox name="terms" checked={form.terms} onChange={onChange}>I agree to the Terms of Service and Privacy Policy.</Checkbox>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : <>Continue<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}</Button>

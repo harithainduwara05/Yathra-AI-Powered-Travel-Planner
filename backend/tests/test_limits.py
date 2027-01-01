@@ -25,7 +25,7 @@ from app.models import ChatUsage, LoginAttempt, User  # noqa: E402
 from app.routers import auth, chat  # noqa: E402
 from app.schemas import UserCreate, UserLogin  # noqa: E402
 
-GOOD, BAD = "password123", "wrong-password"
+GOOD, BAD = "Password123", "wrong-password"
 
 
 class LimitTests(unittest.TestCase):

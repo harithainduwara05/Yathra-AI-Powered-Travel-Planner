@@ -30,6 +30,10 @@ def verify_password(password: str, hashed: str) -> bool:
 
 # ---- JWT ----
 
+RESET_AUDIENCE = "password-reset"  # a reset token is never accepted as a login, nor the other way round
+RESET_MINUTES = 15
+
+
 def _password_mark(user: User) -> str:
     """Changes with the password, so tokens made before the change stop working (also a stolen one)."""
     key = get_settings().jwt_secret_key.encode()
@@ -51,6 +55,24 @@ def create_access_token(user: User) -> str:
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def create_reset_token(user: User) -> str:
+    """Allows setting one new password. It works once, because the new password changes the mark."""
+    s = get_settings()
+    payload = {"sub": str(user.id), "aud": RESET_AUDIENCE, "pwd": _password_mark(user),
+               "exp": datetime.now(timezone.utc) + timedelta(minutes=RESET_MINUTES)}
+    return jwt.encode(payload, s.jwt_secret_key, algorithm=s.jwt_algorithm)
+
+
+def user_for_reset(db: Session, token: str) -> User | None:
+    s = get_settings()
+    try:
+        payload = jwt.decode(token, s.jwt_secret_key, algorithms=[s.jwt_algorithm], audience=RESET_AUDIENCE)
+        user = db.get(User, int(payload["sub"]))
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+    return user if user and _same_password(user, payload) else None
 
 
 def get_current_user(

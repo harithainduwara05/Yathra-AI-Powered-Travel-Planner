@@ -35,11 +35,11 @@ class AuthRoleTests(unittest.TestCase):
 
     def test_register_and_jwt_role_claim(self):
         trav_res = auth.register(
-            UserCreate(full_name="T User", email="t@example.com", password="password123", role="traveller"),
+            UserCreate(full_name="T User", email="t@example.com", password="Password123", role="traveller"),
             db=self.db,
         )
         part_res = auth.register(
-            UserCreate(full_name="P User", email="p@example.com", password="password123", role="partner"),
+            UserCreate(full_name="P User", email="p@example.com", password="Password123", role="partner"),
             db=self.db,
         )
         self.assertEqual(trav_res.user.role, "traveller")
@@ -53,27 +53,27 @@ class AuthRoleTests(unittest.TestCase):
 
     def test_login_role_matching_and_rejection(self):
         auth.register(
-            UserCreate(full_name="T User", email="t@example.com", password="password123", role="traveller"),
+            UserCreate(full_name="T User", email="t@example.com", password="Password123", role="traveller"),
             db=self.db,
         )
         auth.register(
-            UserCreate(full_name="P User", email="p@example.com", password="password123", role="partner"),
+            UserCreate(full_name="P User", email="p@example.com", password="Password123", role="partner"),
             db=self.db,
         )
 
         # Matching role succeeds
-        ok_t = auth.login(request=REQUEST, data=UserLogin(email="t@example.com", password="password123", role="traveller"), db=self.db)
+        ok_t = auth.login(request=REQUEST, data=UserLogin(email="t@example.com", password="Password123", role="traveller"), db=self.db)
         self.assertEqual(ok_t.user.role, "traveller")
-        ok_p = auth.login(request=REQUEST, data=UserLogin(email="p@example.com", password="password123", role="partner"), db=self.db)
+        ok_p = auth.login(request=REQUEST, data=UserLogin(email="p@example.com", password="Password123", role="partner"), db=self.db)
         self.assertEqual(ok_p.user.role, "partner")
 
         # Cross-role login raises 403
         with self.assertRaises(HTTPException) as ctx_p:
-            auth.login(request=REQUEST, data=UserLogin(email="p@example.com", password="password123", role="traveller"), db=self.db)
+            auth.login(request=REQUEST, data=UserLogin(email="p@example.com", password="Password123", role="traveller"), db=self.db)
         self.assertEqual(ctx_p.exception.status_code, 403)
 
         with self.assertRaises(HTTPException) as ctx_t:
-            auth.login(request=REQUEST, data=UserLogin(email="t@example.com", password="password123", role="partner"), db=self.db)
+            auth.login(request=REQUEST, data=UserLogin(email="t@example.com", password="Password123", role="partner"), db=self.db)
         self.assertEqual(ctx_t.exception.status_code, 403)
 
     def test_role_dependencies(self):

@@ -12,14 +12,15 @@ export default function Login({ portal = 'traveller' }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isPartnerPortal = portal === 'partner'
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [form, setForm] = useState({ email: location.state?.email ?? '', password: '' })
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [exiting, setExiting] = useState(false)
   const playIntro = useLoginIntro()
 
-  const notice = location.state?.roleMismatch
+  const notice = location.state?.passwordReset
+    ? 'Your password was changed. Log in with the new one.'
+    : location.state?.roleMismatch
     ? isPartnerPortal
       ? 'Sign in with a partner account to access the Partner Dashboard.'
       : 'Sign in with a traveller account to access your Traveller Dashboard.'
@@ -33,7 +34,6 @@ export default function Login({ portal = 'traveller' }) {
   async function onSubmit(e) {
     e.preventDefault()
     setError('')
-    setInfo('')
     setBusy(true)
     try {
       await login(form.email, form.password, portal)
@@ -89,15 +89,14 @@ export default function Login({ portal = 'traveller' }) {
         <Input label="Password" icon={Lock} type="password" name="password" autoComplete="current-password" placeholder="Enter your password" required value={form.password} onChange={onChange} />
 
         <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => setInfo('Password reset isn’t available yet. Please contact support if you can’t log in.')}
+          <Link
+            to={isPartnerPortal ? '/partners/forgot-password' : '/forgot-password'}
+            state={{ email: form.email }}
             className="text-sm font-semibold text-brand-700 hover:underline"
           >
             Forgot password?
-          </button>
+          </Link>
         </div>
-        {info && <Alert tone="info">{info}</Alert>}
 
         <Button type="submit" disabled={busy} className="mt-[var(--label-gap)] !h-[var(--field-h)] w-full">
           {busy ? 'Logging in…' : <>Login <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></>}

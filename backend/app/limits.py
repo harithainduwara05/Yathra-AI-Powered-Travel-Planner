@@ -61,6 +61,11 @@ def login_succeeded(db: Session, email: str, ip: str) -> None:
     db.commit()
 
 
+def forget_logins(db: Session, email: str) -> None:
+    """The owner set a new password, so earlier failures must not keep them out. The caller commits."""
+    db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
+
+
 # ---------- Chat (the messages start again at midnight in Sri Lanka) ----------
 
 def chat_usage(db: Session, user_id: int) -> dict:

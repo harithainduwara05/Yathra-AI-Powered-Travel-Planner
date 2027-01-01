@@ -58,7 +58,7 @@ _Last updated: 2027-01-01_
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
 | Email code when signing up | 🟡 Done for travellers and partners, works locally with Gmail; the live server still needs the `SMTP_*` settings in its `.env` (section 5), until then it asks for no code |
 | Google sign-in | ⛔ UI only: shows a "not available yet" notice |
-| Forgot password | ⛔ UI only: shows a "not available yet" notice |
+| Forgot password (`/forgot-password`, `/partners/forgot-password`) | ✅ Done: email, 6-digit code, new password; needs the `SMTP_*` settings |
 | AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
 | Trip feasibility check | ✅ Done: warns when a day has too much driving and offers one-click fixes (more days, fewer places); also given to the AI planner and YATHRA AI chat |
 | YATHRA AI chat (side panel on every dashboard page, `POST /api/chat`) | ✅ Done: LLM with tools (destinations, weather, cost model, my trips, save trip); text and voice (English/Sinhala) |
@@ -370,7 +370,7 @@ The backend works with SQLite for a quick check (testing only):
 cd backend
 pip install httpx2              # needed by FastAPI's TestClient
 $env:DATABASE_URL = "sqlite:///./smoke.db"
-python -c "from fastapi.testclient import TestClient; from app.main import app; c=TestClient(app).__enter__(); print(c.post('/api/auth/register', json={'full_name':'T','email':'t@x.com','password':'secret123'}).status_code)"
+python -c "from fastapi.testclient import TestClient; from app.main import app; c=TestClient(app).__enter__(); print(c.post('/api/auth/register', json={'full_name':'T','email':'t@x.com','password':'Secret123'}).status_code)"
 ```
 
 ### 4.5 Deploying (GitHub Actions to Oracle Cloud)
@@ -433,13 +433,16 @@ because the server has only 1 GB of memory.
 | GET | `/api/health` | none | | `{"status":"ok"}` |
 | POST | `/api/auth/email-code` | none | `{email}` | `{required, resend_seconds, expires_minutes}`; `required: false` when SMTP is not set up. `409` if email exists, `429` with `Retry-After` after too many codes, `503` if the email service fails |
 | POST | `/api/auth/register` | none | `{full_name, email, password, role, code}` | `201` `{access_token, token_type, user}`; `409` if email exists; `400` if the code is wrong or no longer works (`code` is ignored when SMTP is not set up) |
+| POST | `/api/auth/forgot-password` | none | `{email}` | like `email-code`; `404` if there is no such account, `503` without SMTP |
+| POST | `/api/auth/forgot-password/verify` | none | `{email, code}` | `{reset_token}` (15 minutes, works once); `400` if the code is wrong or no longer works |
+| POST | `/api/auth/forgot-password/reset` | none | `{reset_token, new_password}` | `{role}`; ends every login of the account and its login lock. `400` if the token expired or was used |
 | POST | `/api/auth/login` | none | `{email, password}` | `200` `{access_token, token_type, user}`; `401` on bad credentials; `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | `Authorization: Bearer <token>` | | `200` user; `401` if token missing, invalid or expired |
 
 | GET | `/api/profile` | Bearer | | `{user, preferences}`; `preferences` is `null` until onboarding |
 | PATCH | `/api/profile` | Bearer | `{full_name}` | user |
 | PUT | `/api/profile/preferences` | Bearer | `{home_city, interests[], travel_style, default_travelers, language}` | preferences (create or replace) |
-| POST | `/api/profile/password` | Bearer | `{current_password, new_password}` | `204`; `400` if the current password is wrong |
+| POST | `/api/profile/password` | Bearer | `{current_password, new_password}` | `{access_token}` for this browser; every other login ends. `400` if the current password is wrong |
 | GET | `/api/trips` | Bearer | | the user's trips, by start date |
 | POST | `/api/trips` | Bearer | trip | `201` trip |
 | GET / PUT / DELETE | `/api/trips/{id}` | Bearer | trip (PUT) | trip / trip / `204`; `404` if missing **or another user's** |
@@ -473,7 +476,8 @@ because the server has only 1 GB of memory.
   budget_lkr, interests[], transport (private_vehicle | public_transport | train | mixed), status (draft | planned), notes}`.
   At most 60 days; slugs and interests are checked against `catalog.py`. Duplicates are removed.
 - Upcoming / active / past is **not stored**: the frontend works it out from the dates (`tripPhase` in `lib/travel.js`).
-- Emails are stored lowercase. Passwords must be 8–72 characters (bcrypt only uses the first 72 bytes).
+- Emails are stored lowercase. New passwords need 8–72 characters with an uppercase and a
+  lowercase letter (`NewPassword` in `schemas.py`, `lib/password.js`). Older passwords still work for logging in.
 - JWT payload: `sub` (user id as a string), `iat`, `exp`.
 
 **Data model:**
@@ -587,7 +591,8 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 | `Base.metadata.create_all` on startup | Fine for the prototype. Move to Alembic before changing existing tables. |
 | Frontend and backend are separate apps | Required by the project brief. They talk through `VITE_API_URL` and CORS. |
 | Wikimedia Commons photos | Real photography was required, and Commons offers an official API with clear licences. |
-| Google sign-in and forgot password are UI only | Not built on the backend yet. They show an honest notice instead of pretending to work. |
+| Google sign-in is UI only | Not built on the backend yet. It shows an honest notice instead of pretending to work. |
+| A login token holds a mark made from the password hash | Changing the password ends every earlier login, also a stolen one, without a list of tokens or a new column. |
 | No made-up stats | The hero shows the proposal's targets (70%, ±5%, live alerts) instead of invented user counts. |
 | Footer contact details | `hello@yathra.lk` and `+94 11 000 0000` are **placeholders**. Replace them with real ones. |
 
@@ -666,6 +671,16 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: Forgot password and stronger passwords
+- **Forgot password** for travellers and partners: email, code, new password (`pages/ForgotPassword.jsx`, `routers/auth.py`).
+  It uses the sign-up code rules; a code only works for what it was sent for.
+- **Changing or resetting a password ends every other login** (`security.py`). Logins from before this version also end,
+  so everyone logs in once more after the deploy.
+- **New passwords** need 8 characters, an uppercase and a lowercase letter, with a live checklist in every form.
+- **Verified:** 85 backend tests (8 new); both reset flows, the profile page, and sign-up in headless
+  Chrome (desktop and phone) with a stand-in for the email service; lint and build clean.
+- **Known problem, not fixed:** asking for the same trip's plan twice at the same moment gives one `500`.
 
 ### 2027-01-01: Email code when signing up
 - **Added** a 6-digit code by email before an account is made, for travellers and partners (`app/email_codes.py`,

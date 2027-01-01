@@ -1,7 +1,8 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from .catalog import DESTINATION_BY_SLUG, INTERESTS
 
@@ -9,11 +10,21 @@ from .catalog import DESTINATION_BY_SLUG, INTERESTS
 UserRole = Literal["traveller", "partner"]
 
 
+def _check_password(v: str) -> str:
+    if len(v) < 8 or not any(c.isupper() for c in v) or not any(c.islower() for c in v):
+        raise PydanticCustomError(
+            "weak_password", "The password needs at least 8 characters, one uppercase letter and one lowercase letter.")
+    return v
+
+
+# For passwords being chosen; logging in accepts any. bcrypt only uses the first 72 bytes.
+NewPassword = Annotated[str, Field(max_length=72), AfterValidator(_check_password)]
+
+
 class UserCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    # bcrypt only uses the first 72 bytes of a password
-    password: str = Field(min_length=8, max_length=72)
+    password: NewPassword
     role: UserRole = "traveller"
     code: str | None = Field(default=None, max_length=10)  # from the email; needed when SMTP is set up
 
@@ -26,6 +37,24 @@ class EmailCodeOut(BaseModel):
     required: bool  # False = no code was sent and none is needed
     resend_seconds: int = 0
     expires_minutes: int = 0
+
+
+class ResetCodeIn(BaseModel):
+    email: EmailStr
+    code: str = Field(max_length=10)
+
+
+class ResetCodeOut(BaseModel):
+    reset_token: str
+
+
+class PasswordReset(BaseModel):
+    reset_token: str = Field(max_length=1000)
+    new_password: NewPassword
+
+
+class PasswordResetOut(BaseModel):
+    role: UserRole  # tells the site which login page to open
 
 
 class UserLogin(BaseModel):
@@ -91,7 +120,7 @@ class ProfileUpdate(BaseModel):
 
 class PasswordChange(BaseModel):
     current_password: str
-    new_password: str = Field(min_length=8, max_length=72)
+    new_password: NewPassword
 
 
 class NewToken(BaseModel):

@@ -7,8 +7,13 @@ from .. import email_codes, limits
 from ..config import get_settings
 from ..database import get_db
 from ..models import User
-from ..schemas import EmailCodeIn, EmailCodeOut, TokenResponse, UserCreate, UserLogin, UserOut
-from ..security import create_access_token, get_current_user, hash_password, verify_password
+from ..schemas import (
+    EmailCodeIn, EmailCodeOut, PasswordReset, PasswordResetOut, ResetCodeIn, ResetCodeOut, TokenResponse, UserCreate,
+    UserLogin, UserOut,
+)
+from ..security import (
+    create_access_token, create_reset_token, get_current_user, hash_password, user_for_reset, verify_password,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -68,6 +73,45 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
             "This email belongs to a partner account. Please use Partner Login, or sign up with a separate traveller account.",
         )
     return TokenResponse(access_token=create_access_token(user), user=UserOut.model_validate(user))
+
+
+# ---------- Forgot password: email -> code -> new password ----------
+
+@router.post("/forgot-password", response_model=EmailCodeOut)
+def forgot_password(data: EmailCodeIn, request: Request, db: Session = Depends(get_db)):
+    """Email a code to the owner of an account."""
+    email, s = data.email.lower(), get_settings()
+    if not s.smtp_host:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Password reset is not available right now.")
+    if db.scalar(select(User).where(User.email == email)) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no YATHRA account with this email. Check it, or sign up.")
+    email_codes.send(db, email, request.client.host if request.client else "", "reset")
+    return EmailCodeOut(required=True, resend_seconds=email_codes.RESEND_SECONDS, expires_minutes=s.email_code_minutes)
+
+
+@router.post("/forgot-password/verify", response_model=ResetCodeOut)
+def verify_reset_code(data: ResetCodeIn, db: Session = Depends(get_db)):
+    """Swap the right code for a token that can set one new password."""
+    email = data.email.lower()
+    email_codes.check(db, email, data.code, "reset")
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no YATHRA account with this email.")
+    email_codes.forget(db, email)
+    db.commit()
+    return ResetCodeOut(reset_token=create_reset_token(user))
+
+
+@router.post("/forgot-password/reset", response_model=PasswordResetOut)
+def reset_password(data: PasswordReset, db: Session = Depends(get_db)):
+    """Set the new password. Every login made with the old one ends."""
+    user = user_for_reset(db, data.reset_token)
+    if user is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This password reset has expired. Please start again.")
+    user.hashed_password = hash_password(data.new_password)
+    limits.forget_logins(db, user.email)
+    db.commit()
+    return PasswordResetOut(role=user.role)
 
 
 @router.get("/me", response_model=UserOut)

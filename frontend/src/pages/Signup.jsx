@@ -4,8 +4,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout, { Alert, SocialAuth } from '../components/AuthLayout'
 import EmailCode, { useEmailCode } from '../components/EmailCode'
 import Button from '../components/ui/Button'
+import { PasswordRules } from '../components/ui/AuthBits'
 import Input, { Checkbox } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
+import { passwordProblem } from '../lib/password'
 
 export default function Signup() {
   const { register } = useAuth()
@@ -24,7 +26,7 @@ export default function Signup() {
 
   function validate() {
     const er = {}
-    if (form.password.length < 8) er.password = 'Use at least 8 characters.'
+    if (passwordProblem(form.password)) er.password = passwordProblem(form.password)
     if (form.confirm !== form.password) er.confirm = 'Passwords do not match.'
     if (!form.terms) er.terms = 'Please accept the terms to continue.'
     setErrors(er)
@@ -71,6 +73,7 @@ export default function Signup() {
           <Input label="Password" icon={Lock} type="password" name="password" autoComplete="new-password" placeholder="Min. 8 chars" required maxLength={72} value={form.password} onChange={onChange} error={errors.password} />
           <Input label="Confirm password" icon={Lock} type="password" name="confirm" autoComplete="new-password" placeholder="Repeat it" required value={form.confirm} onChange={onChange} error={errors.confirm} />
         </div>
+        <PasswordRules value={form.password} />
         <div>
           <Checkbox name="terms" checked={form.terms} onChange={onChange}>
             I agree to the <a href="#" className="font-semibold text-brand-700 hover:underline">Terms of Service</a> and{' '}

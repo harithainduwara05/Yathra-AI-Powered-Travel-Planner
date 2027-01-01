@@ -23,6 +23,7 @@ import Signup from './pages/Signup'
 
 // The partner site loads only when someone opens /partners
 const PartnerLanding = lazy(() => import('./pages/partners/PartnerLanding'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const PartnerJoin = lazy(() => import('./pages/partners/PartnerJoin'))
 const PartnerLayout = lazy(() => import('./components/partners/PartnerLayout'))
 const PartnerOverview = lazy(() => import('./pages/partners/PartnerOverview'))
@@ -73,6 +74,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<Suspense fallback={<Spinner full />}><ForgotPassword /></Suspense>} />
             <Route path="/register" element={<Navigate to="/signup" replace />} />
             <Route element={<SignedIn />}>
               <Route path="/onboarding" element={<Onboarding />} />
@@ -90,6 +92,7 @@ export default function App() {
             <Route path="/partners" element={<Suspense fallback={<Spinner full />}><Outlet /></Suspense>}>
               <Route index element={<PartnerLanding />} />
               <Route path="login" element={<Login portal="partner" />} />
+              <Route path="forgot-password" element={<ForgotPassword portal="partner" />} />
               <Route path="join" element={<PartnerJoin />} />
               <Route path="dashboard" element={<ProtectedRoute role="partner"><PartnerLayout /></ProtectedRoute>}>
                 <Route index element={<PartnerOverview />} />

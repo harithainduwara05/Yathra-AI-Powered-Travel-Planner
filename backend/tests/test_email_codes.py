@@ -50,7 +50,7 @@ class EmailCodeTests(unittest.TestCase):
         return self.smtp.send_message.call_args.args[0]["Subject"].split()[0]
 
     def register(self, code, email="new@example.com"):
-        return auth.register(UserCreate(full_name="New", email=email, password="password123", code=code), db=self.db)
+        return auth.register(UserCreate(full_name="New", email=email, password="Password123", code=code), db=self.db)
 
     def fails(self, status, fn, *args, **kwargs):
         with self.assertRaises(HTTPException) as e:
