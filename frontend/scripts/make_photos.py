@@ -16,6 +16,8 @@ WIDTHS = (480, 960, 1440)
 OUT.mkdir(exist_ok=True)
 sizes = {}
 for jpg in sorted(IMAGES.glob("*.jpg")):
+    if jpg.stem == "share":  # only for link previews, which want a JPG
+        continue
     with Image.open(jpg) as img:
         img = img.convert("RGB")
         # The steps clearly below the photo's own width, then the photo itself

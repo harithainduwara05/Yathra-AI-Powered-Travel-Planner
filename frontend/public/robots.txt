@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /onboarding
+Disallow: /partners/dashboard
+Disallow: /error/
+
+Sitemap: https://yathratravel.duckdns.org/sitemap.xml

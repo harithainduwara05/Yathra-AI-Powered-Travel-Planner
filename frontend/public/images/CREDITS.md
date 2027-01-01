@@ -3,6 +3,7 @@
 All photographs are from Wikimedia Commons and are used under the licences listed.
 
 - `hero-sigiriya.jpg`: Sigiriya, taken from Pidurangala Rock.jpg, by C.J.Hatton, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Sigiriya,_taken_from_Pidurangala_Rock.jpg
+- `share.jpg`: made from `hero-sigiriya.jpg` above (cropped, darkened, with the YATHRA logo and text), same licence.
 - `sigiriya.jpg`: Sigiriya rock from a distance.jpg, by Yourusernamewillbepublic2, CC0. https://commons.wikimedia.org/wiki/File:Sigiriya_rock_from_a_distance.jpg
 - `ella.jpg`: Nine arch Sri Lanka.jpg, by Janith Pramuditha, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Nine_arch_Sri_Lanka.jpg
 - `kandy.jpg`: Kandy Lake - Temple of the Tooth.jpg, by Dan arndt, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Kandy_Lake_-_Temple_of_the_Tooth.jpg
