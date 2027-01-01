@@ -185,6 +185,7 @@ class BookingOut(BaseModel):
 
 class PartnerBookingOut(BookingOut):
     traveller_name: str
+    traveller_photo: str | None = None
 
 
 class TravellerBookingOut(BookingOut):
@@ -204,6 +205,7 @@ class ReviewOut(BaseModel):
     rating: int
     comment: str
     author: str
+    author_photo: str | None = None
     created_at: str | None
     service_name: str | None = None
 

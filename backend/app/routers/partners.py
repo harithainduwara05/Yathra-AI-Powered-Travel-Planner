@@ -241,10 +241,10 @@ def unblock_dates(block_id: int, user: User = Depends(require_partner), db: Sess
 
 # ---------- Bookings ----------
 
-def _booking_out(b: PartnerBooking, name: str, cancellation: BookingCancellation | None = None) -> PartnerBookingOut:
-    extra = ("traveller_name", "reply_by", "cancellation")
+def _booking_out(b: PartnerBooking, traveller: User, cancellation: BookingCancellation | None = None) -> PartnerBookingOut:
+    extra = ("traveller_name", "traveller_photo", "reply_by", "cancellation")
     return PartnerBookingOut(**{k: getattr(b, k) for k in PartnerBookingOut.model_fields if k not in extra},
-                             traveller_name=name, cancellation=cancellation,
+                             traveller_name=traveller.full_name, traveller_photo=traveller.photo, cancellation=cancellation,
                              reply_by=booking_news.reply_by(b) if b.status == "pending" else None)
 
 
@@ -252,10 +252,10 @@ def _booking_out(b: PartnerBooking, name: str, cancellation: BookingCancellation
 def business_bookings(business_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     b = _own_business(business_id, user, db)
     booking_news.close_unanswered(db, PartnerBooking.business_id == b.id)
-    rows = db.execute(select(PartnerBooking, User.full_name, BookingCancellation).join(User, User.id == PartnerBooking.traveller_id)
+    rows = db.execute(select(PartnerBooking, User, BookingCancellation).join(User, User.id == PartnerBooking.traveller_id)
                       .outerjoin(BookingCancellation, BookingCancellation.booking_id == PartnerBooking.id)
                       .where(PartnerBooking.business_id == b.id).order_by(PartnerBooking.id.desc())).all()
-    return [_booking_out(x, name, c) for x, name, c in rows]
+    return [_booking_out(x, u, c) for x, u, c in rows]
 
 
 @router.get("/businesses/{business_id}/reviews", response_model=list[ReviewOut])
@@ -300,7 +300,7 @@ def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(r
         raise HTTPException(status.HTTP_409_CONFLICT, f"This request is already {booking.status}")
     booking_news.tell_traveller(db, booking, booking.status, booking.reply)
     db.refresh(booking)
-    return _booking_out(booking, db.get(User, booking.traveller_id).full_name)
+    return _booking_out(booking, db.get(User, booking.traveller_id))
 
 
 @router.post("/bookings/{booking_id}/cancellation", response_model=PartnerBookingOut)
@@ -323,5 +323,5 @@ def answer_cancellation(booking_id: int, data: CancellationReply, user: User = D
     db.commit()
     db.refresh(booking)
     booking_news.tell_traveller(db, booking, "cancelled" if data.approve else "kept", data.reply)
-    return _booking_out(booking, db.get(User, booking.traveller_id).full_name,
+    return _booking_out(booking, db.get(User, booking.traveller_id),
                         db.get(BookingCancellation, booking.id, populate_existing=True))

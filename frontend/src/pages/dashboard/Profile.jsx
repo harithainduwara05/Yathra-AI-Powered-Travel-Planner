@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { Alert } from '../../components/AuthLayout'
 import CloseAccount from '../../components/dashboard/CloseAccount'
+import ProfilePhoto from '../../components/dashboard/ProfilePhoto'
 import Button from '../../components/ui/Button'
 import { ChipGroup, Select } from '../../components/ui/Field'
 import GlassCard from '../../components/ui/GlassCard'
@@ -17,7 +18,7 @@ import { useProfile } from '../../context/ProfileContext'
 import { api } from '../../lib/api'
 import { nameProblem } from '../../lib/name'
 import { passwordProblem } from '../../lib/password'
-import { initials, INTERESTS, labelOf, LANGUAGES, TRAVEL_STYLES } from '../../lib/travel'
+import { INTERESTS, labelOf, LANGUAGES, TRAVEL_STYLES } from '../../lib/travel'
 
 function Saved({ show }) {
   if (!show) return null
@@ -167,10 +168,8 @@ function Summary() {
   return (
     <GlassCard strong className="overflow-hidden lg:sticky lg:top-28">
       <div className="h-20 bg-gradient-to-r from-brand-600 to-teal-500" />
-      <div className="-mt-10 px-5 pb-5 text-center">
-        <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-teal-600 text-2xl font-bold text-white ring-4 ring-white">
-          {initials(user.full_name)}
-        </span>
+      <div className="-mt-12 px-5 pb-5 text-center">
+        <ProfilePhoto />
         <p className="mt-3 break-words text-lg font-extrabold text-ink">{user.full_name}</p>
         <p className="break-words text-sm text-ink-muted">{user.email}</p>
       </div>

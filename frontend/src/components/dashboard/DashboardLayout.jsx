@@ -4,11 +4,12 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Photo, { BLURRED } from '../ui/Photo'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
-import { formatTime, initials } from '../../lib/travel'
+import { formatTime } from '../../lib/travel'
 import ChatPanel from '../assistant/ChatPanel'
 import VanLauncher from '../assistant/VanLauncher'
 import Logo from '../Logo'
 import Notifications from './Notifications'
+import Avatar from '../ui/Avatar'
 import { ErrorState, Spinner } from '../ui/States'
 
 const NAV = [
@@ -24,14 +25,6 @@ const NAV = [
 const SOON = [
   { label: 'Explore & saved', icon: Compass },
 ]
-
-function Avatar({ name, className = '' }) {
-  return (
-    <span className={`grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-teal-600 font-bold text-white shadow-btn ${className}`}>
-      {initials(name)}
-    </span>
-  )
-}
 
 /** Avatar, name and email on the right of the top bar; opens a menu with the dashboard pages and log out. */
 function ProfileMenu({ onAssistant }) {
@@ -62,7 +55,7 @@ function ProfileMenu({ onAssistant }) {
         aria-expanded={open}
         className={`flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-3 text-left transition hover:bg-white/70 ${open ? 'bg-white/70' : ''}`}
       >
-        <Avatar name={user.full_name} className="h-10 w-10 text-sm" />
+        <Avatar name={user.full_name} photo={user.photo} className="h-10 w-10 text-sm shadow-btn" />
         <span className="hidden min-w-0 sm:block">
           <span className="block max-w-44 truncate text-sm font-bold leading-tight text-ink">{user.full_name}</span>
           <span className="block max-w-44 truncate text-xs leading-tight text-ink-muted">{user.email}</span>
@@ -78,7 +71,7 @@ function ProfileMenu({ onAssistant }) {
       >
         {/* Name and email again, for small screens where the button shows only the avatar */}
         <div className="flex items-center gap-3 px-3 py-2.5 sm:hidden">
-          <Avatar name={user.full_name} className="h-9 w-9 text-xs" />
+          <Avatar name={user.full_name} photo={user.photo} className="h-9 w-9 text-xs" />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-ink">{user.full_name}</p>
             <p className="truncate text-xs text-ink-muted">{user.email}</p>

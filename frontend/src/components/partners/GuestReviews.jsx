@@ -4,6 +4,7 @@ import { api } from '../../lib/api'
 import { formatDate } from '../../lib/travel'
 import { Rating, Stars } from '../places/Stars'
 import GlassCard from '../ui/GlassCard'
+import Avatar from '../ui/Avatar'
 
 /** What travellers said after their stay or visit. Ratings also lift a business in YATHRA AI's picks. */
 export default function GuestReviews({ business }) {
@@ -31,7 +32,7 @@ export default function GuestReviews({ business }) {
           {shown.map((r) => (
             <li key={r.id} className="py-3 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-ink">{r.author}</p>
+                <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink"><Avatar name={r.author} photo={r.author_photo} className="h-8 w-8 text-[11px]" />{r.author}</p>
                 <Stars value={r.rating} />
               </div>
               {r.comment && <p className="mt-1 text-sm text-ink-soft">{r.comment}</p>}

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { CalendarDays, Check, Hourglass, MessageCircle, Phone, Users, Wallet, X } from 'lucide-react'
 import { usePartner } from '../../context/PartnerContext'
 import { BOOKING_STATUS, isCancelling } from '../../lib/partners'
-import { formatLKR, formatRange, formatTime, initials } from '../../lib/travel'
+import { formatLKR, formatRange, formatTime } from '../../lib/travel'
 import { Alert } from '../AuthLayout'
+import Avatar from '../ui/Avatar'
 import Button from '../ui/Button'
 import { Textarea } from '../ui/Field'
 import GlassCard from '../ui/GlassCard'
@@ -43,7 +44,7 @@ export default function BookingCard({ booking: b }) {
     <GlassCard as="li" strong className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-teal-600 text-sm font-bold text-white">{initials(b.traveller_name)}</span>
+          <Avatar name={b.traveller_name} photo={b.traveller_photo} className="h-11 w-11 text-sm" />
           <div className="min-w-0">
             <p className="truncate font-bold text-ink">{b.traveller_name}</p>
             <p className="truncate text-sm text-ink-soft">{b.units > 1 && b.unit !== 'person' ? `${b.units} × ` : ''}{b.service_name}</p>

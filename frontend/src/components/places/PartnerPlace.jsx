@@ -16,6 +16,7 @@ import { Spinner } from '../ui/States'
 import { PlaceThumb, SourceBadge } from './PlaceBits'
 import ReviewForm from './ReviewForm'
 import { Rating, Stars } from './Stars'
+import Avatar from '../ui/Avatar'
 
 const dateCls = 'h-11 w-full rounded-2xl border border-white/80 bg-white/80 px-3 text-sm text-ink outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-500/15'
 
@@ -189,7 +190,7 @@ function Reviews({ place }) {
         {place.reviews.map((r) => (
           <li key={r.id} className="rounded-2xl bg-white/60 p-3.5">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-bold text-ink">{r.author}</p>
+              <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink"><Avatar name={r.author} photo={r.author_photo} className="h-8 w-8 text-[11px]" />{r.author}</p>
               <Stars value={r.rating} />
             </div>
             {r.comment && <p className="mt-1.5 text-sm text-ink-soft">{r.comment}</p>}

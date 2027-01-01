@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
-from .. import closing, email_codes
+from .. import closing, email_codes, profile_photos
 from ..config import get_settings
 from ..database import get_db
 from ..models import User, UserPreferences
@@ -26,6 +26,19 @@ def update_profile(data: ProfileUpdate, user: User = Depends(get_current_user), 
     user.full_name = data.full_name.strip()
     db.commit()
     db.refresh(user)
+    return user
+
+
+@router.post("/photo", response_model=UserOut)
+def upload_photo(file: UploadFile, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    """Sets the profile picture (JPG, PNG or WebP, up to 8 MB)."""
+    profile_photos.save(db, user, file)
+    return user
+
+
+@router.delete("/photo", response_model=UserOut)
+def remove_photo(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    profile_photos.remove(db, user)
     return user
 
 

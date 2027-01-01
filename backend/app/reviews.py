@@ -44,14 +44,14 @@ def reviewable(booking: PartnerBooking, today: date | None = None) -> bool:
 def recent(db: Session, business_id: int, limit: int = 20) -> list[dict]:
     """Newest reviews first, with only the reviewer's first name and the initial of the last name."""
     rows = db.execute(
-        select(PartnerReview, User.full_name).join(User, User.id == PartnerReview.traveller_id)
+        select(PartnerReview, User).join(User, User.id == PartnerReview.traveller_id)
         .where(PartnerReview.business_id == business_id).order_by(PartnerReview.created_at.desc(), PartnerReview.id.desc())
         .limit(limit)
     ).all()
     return [{
-        "id": r.id, "rating": r.rating, "comment": r.comment, "author": short_name(name),
+        "id": r.id, "rating": r.rating, "comment": r.comment, "author": short_name(u.full_name), "author_photo": u.photo,
         "created_at": r.created_at.isoformat() if r.created_at else None,
-    } for r, name in rows]
+    } for r, u in rows]
 
 
 def short_name(full_name: str) -> str:

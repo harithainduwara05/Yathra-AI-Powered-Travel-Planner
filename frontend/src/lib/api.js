@@ -75,6 +75,12 @@ export const api = {
 
   profile: () => request('/api/profile', { auth: true }),
   updateProfile: (payload) => request('/api/profile', { method: 'PATCH', body: payload, auth: true }),
+  uploadProfilePhoto: (photo) => {
+    const body = new FormData()
+    body.append('file', photo, 'photo.jpg')
+    return request('/api/profile/photo', { method: 'POST', body, auth: true })
+  },
+  removeProfilePhoto: () => request('/api/profile/photo', { method: 'DELETE', auth: true }),
   savePreferences: (payload) => request('/api/profile/preferences', { method: 'PUT', body: payload, auth: true }),
   /** Ends every login of the account; the new token keeps this browser logged in. */
   changePassword: async (payload) => {

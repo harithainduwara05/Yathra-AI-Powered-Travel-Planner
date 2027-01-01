@@ -57,6 +57,7 @@ const PAGES = {
     sections: [
       ['What we keep', [
         'Account: your name, email address and the type of account. Your password is stored only as a secure hash, so we cannot read it. If you use Google to log in, we get your name, email address and Google account ID from Google, never your Google password.',
+        'Profile picture, if you add one: businesses you book with see it, and everyone sees it next to your reviews. Hidden data in it is removed. You can take it away at any time.',
         'Travel: your preferences, trips, notes, saved plans, booking requests (with the phone number and message you write) and reviews.',
         'Partners: the business details, prices, photos and blocked dates you add. Hidden data in photos, such as where they were taken, is removed.',
         'Safety: email codes (as a hash) and failed logins with the network (IP) address, kept for a short time to stop misuse.',

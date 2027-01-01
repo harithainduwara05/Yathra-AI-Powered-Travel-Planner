@@ -86,6 +86,7 @@ class UserOut(BaseModel):
     full_name: str
     email: EmailStr
     role: UserRole = "traveller"
+    photo: str | None = None  # profile picture, /uploads/…
     created_at: datetime
 
 

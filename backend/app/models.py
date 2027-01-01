@@ -3,7 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import (
     JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 
@@ -17,6 +17,22 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), default="traveller", server_default="traveller", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # viewonly: the photo is changed in profile_photos.py only
+    photo_row: Mapped["UserPhoto | None"] = relationship(lazy="joined", viewonly=True)
+
+    @property
+    def photo(self) -> str | None:
+        return self.photo_row and self.photo_row.url
+
+
+class UserPhoto(Base):
+    """The profile picture. No row = none. Its own table, so create_all adds it without a migration."""
+
+    __tablename__ = "user_photos"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    url: Mapped[str] = mapped_column(String(120))  # /uploads/people/….jpg
 
 
 class UserPreferences(Base):

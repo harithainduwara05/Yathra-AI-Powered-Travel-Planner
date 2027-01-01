@@ -52,7 +52,7 @@ _Last updated: 2027-01-01_
 | Onboarding (`/onboarding`) | ✅ Done: 2 steps (interests and travel style, then home city, travellers and language) after sign up |
 | Dashboard overview (`/dashboard`) | ✅ Done: next trip with countdown, weather, stats, rain warnings, drafts, recommended places |
 | Trips (`/dashboard/trips…`) | ✅ Done: list (upcoming, drafts, past), 3-step plan form (create and edit), detail page, delete |
-| Profile (`/dashboard/profile`) | ✅ Done: tabs for profile (name, travel preferences) and security (password, close the account with 10 days to undo) |
+| Profile (`/dashboard/profile`) | ✅ Done: tabs for profile (picture, name, travel preferences) and security (password, close the account with 10 days to undo) |
 | Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
 | Explore and saved places | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
@@ -76,7 +76,7 @@ _Last updated: 2027-01-01_
 | Partners in AI trip plans | ✅ Done: matched by place, dates, group size, budget and rating; shown as cards under the plan, as lines in the day plan, and used by YATHRA AI chat |
 | Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates. Partners have 2 days at most to answer, then the request is cancelled. An accepted booking is only cancelled when the partner agrees. Emails both ways. The email for a new request is made by the partner team |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
-| Tests | 🟡 136 backend tests (`backend/tests/`); the site itself is checked by hand and in headless Chrome |
+| Tests | 🟡 140 backend tests (`backend/tests/`); the site itself is checked by hand and in headless Chrome |
 | CI and automatic deploy to Oracle Cloud (GitHub Actions) | ✅ Done: every push to `main` is tested and deployed to https://yathratravel.duckdns.org (section 4.5) |
 | Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
@@ -237,7 +237,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
 │   ├── seed_dummy_users.py    ← dev only: 4 test accounts
 │   ├── seed_demo_partners.py  ← dev only: 5 "(Demo)" businesses and bookings (`--remove` deletes them)
 │   ├── tests/                 ← python -m unittest discover tests
-│   ├── uploads/               ← partner photos (created on first upload, not committed)
+│   ├── uploads/               ← partner photos and people/ = profile pictures (created on first upload, not committed)
 │   └── app/
 │       ├── main.py            ← FastAPI app, CORS, creates tables on startup, /api/health
 │       ├── config.py          ← Settings read from .env (pydantic-settings)
@@ -448,6 +448,7 @@ because the server has only 1 GB of memory.
 
 | GET | `/api/profile` | Bearer | | `{user, preferences}`; `preferences` is `null` until onboarding |
 | PATCH | `/api/profile` | Bearer | `{full_name}` | user |
+| POST / DELETE | `/api/profile/photo` | Bearer (traveller) | form field `file` with one photo (JPG, PNG or WebP, up to 8 MB) | user with `photo`; the old file is deleted |
 | PUT | `/api/profile/preferences` | Bearer | `{home_city, interests[], travel_style, default_travelers, language}` | preferences (create or replace) |
 | POST | `/api/profile/password` | Bearer | `{current_password, new_password}` | `{access_token}` for this browser; every other login ends. `400` if the current password is wrong |
 | POST | `/api/profile/close/code` | Bearer (traveller) | | emails the code for `close`, or for `keep` when the account is being closed |
@@ -693,6 +694,15 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: Profile pictures, partner overview fixed
+- **Profile picture:** travellers add, change or remove one on the profile page. It shows in the top bar and menu, on the
+  profile, on the partner's booking cards and next to reviews; without one the initials stay. The server makes a 400 px
+  square without hidden data and keeps one file per user. (`app/profile_photos.py`, table `user_photos`,
+  `ui/Avatar.jsx`, `dashboard/ProfilePhoto.jsx`) Partners cannot add one yet: their bar shows the business.
+- **Partner overview** crashed after the cancelling work of the same day (a missing import in `PartnerOverview.jsx`).
+  Fixed, and `npm run lint` now fails on names that do not exist (`no-undef`).
+- **Verified:** 140 backend tests (new: `test_profile_photo.py`), lint, build, headless Chrome on both sides.
 
 ### 2027-01-01: Cancelling, deadlines, closing accounts, plan warnings
 - **Cancelling a booking:** at once while the partner has not answered. Once accepted, the traveller asks, and the booking
