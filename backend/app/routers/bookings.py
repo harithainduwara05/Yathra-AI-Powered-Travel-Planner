@@ -15,13 +15,13 @@ from ..security import require_traveller
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 
 
-EXTRA = ("cancellation", "business_name", "reviewable", "review_rating", "review_comment")
+EXTRA = ("reply_by", "cancellation", "business_name", "reviewable", "review_rating", "review_comment")
 
 
 def _out(b: PartnerBooking, name: str, review: PartnerReview | None = None, cancellation: BookingCancellation | None = None) -> TravellerBookingOut:
     return TravellerBookingOut(
         **{k: getattr(b, k) for k in TravellerBookingOut.model_fields if k not in EXTRA},
-        cancellation=cancellation,
+        reply_by=booking_news.reply_by(b) if b.status == "pending" else None, cancellation=cancellation,
         business_name=name, reviewable=reviews.reviewable(b),
         review_rating=review.rating if review else None, review_comment=review.comment if review else "",
     )

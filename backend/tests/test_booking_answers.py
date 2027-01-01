@@ -1,8 +1,9 @@
 """A traveller hears what happened to a booking request (bell and email)."""
 
+import asyncio
 import os
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,11 +14,12 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-key-at-least-32-chars"
 from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from app import booking_news, mailer  # noqa: E402
+from app import booking_news, jobs, mailer  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.database import Base  # noqa: E402
-from app.dates import today  # noqa: E402
+from app.dates import SRI_LANKA, today  # noqa: E402
 from app.models import PartnerBooking, PartnerBusiness, PartnerService, User  # noqa: E402
 from app.partner_schemas import BookingReply, CancelIn, CancellationReply  # noqa: E402
 from app.routers import bookings, notifications, partners  # noqa: E402
@@ -25,7 +27,7 @@ from app.routers import bookings, notifications, partners  # noqa: E402
 
 class BookingAnswerTests(unittest.TestCase):
     def setUp(self):
-        engine = create_engine("sqlite://")
+        engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
         self.addCleanup(engine.dispose)
         Base.metadata.create_all(engine)
         self.db = Session(engine, autoflush=False, expire_on_commit=False)
@@ -123,6 +125,34 @@ class BookingAnswerTests(unittest.TestCase):
         self.assertEqual([old.status, same_day.status, done.status], ["expired", "pending", "accepted"])
         self.assertEqual((self.bell()["unread"], self.sent.call_count), (1, 1))
 
+    def test_time_to_answer(self):
+        for days_ahead, hours in ((30, 48), (3, 48), (2, 24), (1, 12), (0, 3)):
+            b = self.book(days_ahead)
+            asked = datetime.now(timezone.utc)
+            self.assertAlmostEqual((booking_news.reply_by(b) - asked).total_seconds(), hours * 3600, delta=60)
+            b.created_at = asked - timedelta(hours=hours, minutes=-5)
+            # an old request for the same days ahead, seen from the day it was sent
+            b.start_date = b.created_at.astimezone(SRI_LANKA).date() + timedelta(days=days_ahead)
+            self.db.commit()
+            booking_news.close_unanswered(self.db)
+            self.assertEqual(self.status(b), "pending" if b.start_date >= today() else "expired", days_ahead)
+            b.created_at -= timedelta(minutes=10)
+            b.status = "pending"
+            self.db.commit()
+            self.assertIn("time to answer", self.fails(409, self.reply, b, "accepted"))
+            self.assertEqual(self.status(b), "expired", days_ahead)
+
+    def test_the_server_closes_requests_by_itself(self):
+        b = self.book(9)
+        b.created_at = datetime.now(timezone.utc) - timedelta(days=3)
+        self.db.commit()
+        with patch.object(jobs.database, "SessionLocal", lambda: Session(self.db.get_bind(), expire_on_commit=False)), patch.object(jobs, "FIRST_AFTER", 0), patch.object(jobs, "JOBS", jobs.JOBS[:1]):
+            async def a_moment():
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(jobs.run_forever(), 0.5)
+            asyncio.run(a_moment())
+        self.assertEqual(self.status(b), "expired")
+
     # ---- cancelling ----
 
     def cancel(self, b, reason="", who=None):
@@ -153,7 +183,7 @@ class BookingAnswerTests(unittest.TestCase):
         self.assertEqual((self.mail()[0]["To"], self.mail()[0]["Subject"]), ("owner@example.com", "A traveller wants to cancel: Ann"))
         self.fails(409, self.cancel, b)  # asking twice does not send more email
         seen = partners.business_bookings(self.shop.id, user=self.owner, db=self.db)[0]
-        self.assertEqual(seen.cancellation.reason, "I am ill")
+        self.assertEqual((seen.cancellation.reason, seen.reply_by), ("I am ill", None))
 
         self.fails(422, self.answer, b, False)
         self.fails(404, self.answer, b, True, who=self.ann)

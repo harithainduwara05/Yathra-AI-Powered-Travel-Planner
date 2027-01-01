@@ -1,22 +1,24 @@
 """Tells people what happened to a booking: the traveller on the site and by email, the partner by email.
-Also closes requests that the partner did not answer before the start date.
+Also closes requests that the partner did not answer in time.
 
 Called after the booking itself is saved. Emails go out in the background, so a mail problem never stops an answer.
 """
+
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from . import mailer
 from .config import get_settings
-from .dates import today
+from .dates import SRI_LANKA, today
 from .models import Notification, PartnerBooking, PartnerBusiness, User
 
 # kind: (title, first sentence, name of the quoted words); {name} is the business
 TRAVELLER = {
     "accepted": ("Booking confirmed", "Good news: {name} accepted your booking.", "Message"),
     "declined": ("Booking not accepted", "{name} could not accept your booking request.", "Reason"),
-    "expired": ("No reply to your booking", "{name} did not answer before your start date, so the request is closed.", ""),
+    "expired": ("Booking cancelled: no reply", "{name} did not answer in time, so your request was cancelled.", ""),
     "cancelled": ("Booking cancelled", "{name} agreed to cancel your booking.", "Message"),
     "kept": ("Cancellation not accepted", "{name} did not agree to cancel, so your booking stays in place.", "Reason"),
 }
@@ -25,6 +27,14 @@ PARTNER = {
     "withdrawn": ("Booking request cancelled", "{name} cancelled this booking request. You do not need to do anything."),
     "cancel-asked": ("A traveller wants to cancel", "{name} asks to cancel a booking you accepted. It stays in place until you agree."),
 }
+
+
+def reply_by(booking: PartnerBooking) -> datetime:
+    """When the partner must have answered: after 2 days at most, sooner when the trip is close."""
+    asked = booking.created_at if booking.created_at.tzinfo else booking.created_at.replace(tzinfo=timezone.utc)
+    days_ahead = (booking.start_date - asked.astimezone(SRI_LANKA).date()).days
+    hours = 48 if days_ahead > 2 else 24 if days_ahead == 2 else 12 if days_ahead == 1 else 3
+    return asked + timedelta(hours=hours)
 
 
 def _email(booking: PartnerBooking, to: User, title: str, subject: str, sentence: str, quote: tuple[str, str], page: str) -> None:
@@ -58,14 +68,19 @@ def tell_partner(db: Session, booking: PartnerBooking, kind: str, words: str = "
 
 
 def close_unanswered(db: Session, *where) -> None:
-    """Requests nobody answered before their start date become "expired". Runs when either side looks at bookings."""
+    """Requests past their time to answer become "expired". Runs every few minutes (jobs.py) and before bookings are shown."""
+    now = datetime.now(timezone.utc)
+    waiting = db.scalars(select(PartnerBooking).where(PartnerBooking.status == "pending", *where)).all()
+    late = [b.id for b in waiting if b.start_date < today() or reply_by(b) <= now]
+    if not late:
+        return
+    # Only those still waiting: the partner may be answering right now
     ids = db.scalars(
-        update(PartnerBooking).where(PartnerBooking.status == "pending", PartnerBooking.start_date < today(), *where)
+        update(PartnerBooking).where(PartnerBooking.status == "pending", PartnerBooking.id.in_(late))
         .values(status="expired").returning(PartnerBooking.id).execution_options(synchronize_session=False)
     ).all()
     db.commit()
-    if ids:
-        # populate_existing: rows this session read before the update are out of date
-        closed = select(PartnerBooking).where(PartnerBooking.id.in_(ids)).execution_options(populate_existing=True)
-        for booking in db.scalars(closed).all():
-            tell_traveller(db, booking, "expired")
+    # populate_existing: rows this session read before the update are out of date
+    closed = select(PartnerBooking).where(PartnerBooking.id.in_(ids)).execution_options(populate_existing=True)
+    for booking in db.scalars(closed).all():
+        tell_traveller(db, booking, "expired")

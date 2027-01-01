@@ -242,9 +242,10 @@ def unblock_dates(block_id: int, user: User = Depends(require_partner), db: Sess
 # ---------- Bookings ----------
 
 def _booking_out(b: PartnerBooking, name: str, cancellation: BookingCancellation | None = None) -> PartnerBookingOut:
-    extra = ("traveller_name", "cancellation")
+    extra = ("traveller_name", "reply_by", "cancellation")
     return PartnerBookingOut(**{k: getattr(b, k) for k in PartnerBookingOut.model_fields if k not in extra},
-                             traveller_name=name, cancellation=cancellation)
+                             traveller_name=name, cancellation=cancellation,
+                             reply_by=booking_news.reply_by(b) if b.status == "pending" else None)
 
 
 @router.get("/businesses/{business_id}/bookings", response_model=list[PartnerBookingOut])
@@ -273,9 +274,12 @@ def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(r
     if booking is None:
         raise _not_found("Booking")
     _own_business(booking.business_id, user, db)
+    booking_news.close_unanswered(db, PartnerBooking.id == booking.id)
     # Lock the service first, so two requests accepted at the same moment cannot both take the last room
     service = db.scalar(select(PartnerService).where(PartnerService.id == booking.service_id).with_for_update())
     db.refresh(booking)
+    if booking.status == "expired":
+        raise HTTPException(status.HTTP_409_CONFLICT, "The time to answer has passed, so this request was cancelled")
     if booking.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, f"This request is already {booking.status}")
     if data.status == "accepted":

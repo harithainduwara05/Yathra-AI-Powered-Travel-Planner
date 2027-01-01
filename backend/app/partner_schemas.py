@@ -179,6 +179,7 @@ class BookingOut(BaseModel):
     status: str
     reply: str
     created_at: datetime
+    reply_by: datetime | None = None  # only while the partner has not answered
     cancellation: CancellationOut | None = None
 
 

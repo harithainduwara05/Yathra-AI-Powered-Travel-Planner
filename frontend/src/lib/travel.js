@@ -74,6 +74,10 @@ export function formatRange(start, end) {
   return `${formatDate(start)} – ${formatDate(end, year)}`
 }
 
+/** 'Sat 2 Jan, 14:30' for a time from the server, on the clock of the person looking. */
+export const formatTime = (iso) =>
+  new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 export const formatLKR = (n) => `LKR ${Math.round(n).toLocaleString('en-US')}`
 
 /** draft | upcoming | active | past */

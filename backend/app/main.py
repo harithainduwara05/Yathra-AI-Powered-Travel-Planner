@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -6,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 
+from . import jobs
 from .config import get_settings
 from .database import Base, engine
 from .routers import auth, bookings, chat, explore, google_auth, news, notifications, partners, places, profile, trips
@@ -28,7 +30,9 @@ async def lifespan(app: FastAPI):
     _ensure_user_role_column()
     if not get_settings().smtp_host:
         logging.getLogger("uvicorn.error").warning("SMTP_HOST is not set: new accounts are made without checking the email")
+    background = asyncio.create_task(jobs.run_forever())
     yield
+    background.cancel()
 
 
 app = FastAPI(title="YATHRA API", version="0.1.0", lifespan=lifespan)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarCheck, CalendarDays, ChevronRight, MessageSquareQuote, Search, Star, Users, Wallet } from 'lucide-react'
+import { CalendarCheck, CalendarDays, ChevronRight, Hourglass, MessageSquareQuote, Search, Star, Users, Wallet } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { Alert } from '../../components/AuthLayout'
 import PlaceDrawer from '../../components/places/PlaceDrawer'
@@ -11,7 +11,7 @@ import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
 import { api } from '../../lib/api'
 import { MY_BOOKING_STATUS } from '../../lib/places'
-import { formatLKR, formatRange, todayISO } from '../../lib/travel'
+import { formatLKR, formatRange, formatTime, todayISO } from '../../lib/travel'
 
 const REFRESH_MS = 30_000 // how often answers are looked for while the page is open
 
@@ -59,7 +59,8 @@ function BookingItem({ booking: b, marked, onChange, onOpen }) {
           <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /><span className="min-w-0 whitespace-pre-line break-words"><b className="text-ink">{b.status === 'declined' ? 'Reason' : b.business_name}:</b> {b.reply}</span>
         </p>
       )}
-      {b.status === 'expired' && <p className="mt-3 text-sm text-ink-soft">{b.business_name} did not answer before your start date, so this request is closed.</p>}
+      {b.reply_by && <p className="mt-3 flex items-center gap-1.5 text-sm text-ink-soft"><Hourglass className="h-4 w-4 shrink-0 text-amber-600" />{b.business_name} has until {formatTime(b.reply_by)} to answer. After that the request is cancelled by itself.</p>}
+      {b.status === 'expired' && <p className="mt-3 text-sm text-ink-soft">{b.business_name} did not answer in time, so this request was cancelled.</p>}
       {asked?.status === 'open' && b.end_date >= todayISO() && <p role="status" className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-sm text-amber-900">You asked to cancel. Your booking stays in place until {b.business_name} agrees.</p>}
       {asked?.status === 'refused' && b.status === 'accepted' && <p className="mt-3 break-words rounded-2xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-sm text-rose-800">{b.business_name} did not agree to cancel. <b>Reason:</b> {asked.reply}</p>}
       {asked?.status === 'approved' && asked.reply && <p className="mt-3 break-words text-sm text-ink-soft"><b className="text-ink">{b.business_name}:</b> {asked.reply}</p>}

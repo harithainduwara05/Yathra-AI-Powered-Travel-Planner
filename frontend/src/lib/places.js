@@ -44,7 +44,7 @@ export const MY_BOOKING_STATUS = {
   pending: { label: 'Waiting for confirmation', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
   accepted: { label: 'Booking confirmed', cls: 'bg-brand-50 text-brand-700 ring-brand-200' },
   declined: { label: 'Not accepted', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
-  expired: { label: 'No reply', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  expired: { label: 'Cancelled: no reply', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
   cancelled: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 

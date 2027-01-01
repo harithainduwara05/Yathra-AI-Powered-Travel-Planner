@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { CalendarDays, Check, MessageCircle, Phone, Users, Wallet, X } from 'lucide-react'
+import { CalendarDays, Check, Hourglass, MessageCircle, Phone, Users, Wallet, X } from 'lucide-react'
 import { usePartner } from '../../context/PartnerContext'
 import { BOOKING_STATUS, isCancelling } from '../../lib/partners'
-import { formatLKR, formatRange, initials } from '../../lib/travel'
+import { formatLKR, formatRange, formatTime, initials } from '../../lib/travel'
 import { Alert } from '../AuthLayout'
 import Button from '../ui/Button'
 import { Textarea } from '../ui/Field'
@@ -60,6 +60,7 @@ export default function BookingCard({ booking: b }) {
       {b.message && <p className="mt-3 whitespace-pre-line rounded-2xl bg-white/60 px-4 py-3 text-sm text-ink-soft">{b.message}</p>}
       {b.reply && <p className="mt-2 whitespace-pre-line rounded-2xl bg-brand-50/80 px-4 py-3 text-sm text-brand-800"><b>You:</b> {b.reply}</p>}
 
+      {b.reply_by && <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-amber-700"><Hourglass className="h-4 w-4" />Answer by {formatTime(b.reply_by)}, or it is cancelled by itself</p>}
       {cancelling && (
         <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900">
           <p className="font-bold">{b.traveller_name} asks to cancel this booking.</p>
