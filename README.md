@@ -52,7 +52,7 @@ _Last updated: 2027-01-01_
 | Onboarding (`/onboarding`) | ✅ Done: 2 steps (interests and travel style, then home city, travellers and language) after sign up |
 | Dashboard overview (`/dashboard`) | ✅ Done: next trip with countdown, weather, stats, rain warnings, drafts, recommended places |
 | Trips (`/dashboard/trips…`) | ✅ Done: list (upcoming, drafts, past), 3-step plan form (create and edit), detail page, delete |
-| Profile (`/dashboard/profile`) | ✅ Done: change name and password, edit travel preferences |
+| Profile (`/dashboard/profile`) | ✅ Done: tabs for profile (name, travel preferences) and security (password, close the account with 10 days to undo) |
 | Weather API (Open-Meteo) | ✅ Done: current and 7-day forecast through the backend, cached 30 min |
 | Explore and saved places | ⛔ Not started: shown as "Coming soon" in the sidebar |
 | Auth API (register, login, me) | ✅ Done: JWT plus bcrypt, role separation (`traveller` vs `partner`) |
@@ -60,7 +60,7 @@ _Last updated: 2027-01-01_
 | Continue with Google (log in and sign up, travellers and partners) | 🟡 Done; the keys and both redirect addresses were accepted by Google. Not tried with a real Google account yet; the live server still needs the `GOOGLE_CLIENT_*` settings |
 | Forgot password (`/forgot-password`, `/partners/forgot-password`) | ✅ Done: email, 6-digit code, new password; needs the `SMTP_*` settings |
 | Terms of Service and Privacy Policy (`/terms`, `/privacy`) | 🟡 Written to match what the app does; not checked by a lawyer |
-| AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map |
+| AI trip planner (`POST /api/trips/{id}/plan`) | ✅ Working with real keys: Google routes, live weather, cost from `budget_model.pkl`, LLM day plan, route map; 10 plans per user per day |
 | Trip feasibility check | ✅ Done: warns when a day has too much driving and offers one-click fixes (more days, fewer places); also given to the AI planner and YATHRA AI chat |
 | YATHRA AI chat (side panel on every dashboard page, `POST /api/chat`) | ✅ Done: LLM with tools (destinations, weather, cost model, my trips, save trip); text and voice (English/Sinhala) |
 | Saved trip plans | ✅ Done: the last plan per trip is stored (`trip_plans`) and reloads after a refresh; dropped when the route, dates or group change |
@@ -71,12 +71,12 @@ _Last updated: 2027-01-01_
 | Traveller reviews of partners | ✅ Done: one per accepted booking once it has started; average shown everywhere and used in partner ranking |
 | Trip cost with partner prices | ✅ Done: the plan's cost card uses partner prices where a partner was picked and marks each line "partner price" or "estimate" |
 | Live travel alerts from news | ✅ Done: Ada Derana, Newswire and EconomyNext RSS sorted by Gemini (keyword rules as fallback); own page "Live alerts" (`/dashboard/alerts`, in the menu), also on the trip page and overview, given to the AI planner and to YATHRA AI chat (`get_travel_alerts`) |
-| Re-plan monitor (re-plan when news or weather changes) | ⛔ Not started: alerts are shown and used when a plan is made, but saved plans are not changed automatically |
+| Plan change warnings (weather, news) | ✅ Done: trips of the next 7 days are checked every hour; the traveller is warned and decides, plans are never changed automatically |
 | Partner site (`/partners`, `/partners/login`, join steps, dashboard) | ✅ Done: dedicated partner login, "For Travellers" switch, sliding active-section nav underline, mobile menu, 6-step sign-up, bookings, services, photos, blocked dates |
 | Partners in AI trip plans | ✅ Done: matched by place, dates, group size, budget and rating; shown as cards under the plan, as lines in the day plan, and used by YATHRA AI chat |
-| Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates |
+| Partner booking requests from travellers | ✅ Done: "Request booking" in the place panel; `/dashboard/bookings` lists answers, cancels and rates. Partners have 2 days at most to answer, then the request is cancelled. An accepted booking is only cancelled when the partner agrees. Emails both ways. The email for a new request is made by the partner team |
 | Admin panel (approve partners) | ⛔ Not started: new businesses are approved automatically (`PARTNER_AUTO_APPROVE`) |
-| Tests | 🟡 Partner matching, bookings, reviews, nearby places, role separation & legacy migration (`backend/tests/`); the rest is manual |
+| Tests | 🟡 136 backend tests (`backend/tests/`); the site itself is checked by hand and in headless Chrome |
 | CI and automatic deploy to Oracle Cloud (GitHub Actions) | ✅ Done: every push to `main` is tested and deployed to https://yathratravel.duckdns.org (section 4.5) |
 | Database migrations | 🟡 `create_all` plus idempotent startup migration for `users.role` (Alembic still pending) |
 
@@ -412,6 +412,9 @@ because the server has only 1 GB of memory.
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list |
 | `GEMINI_API_KEY` | empty | Empty = mock planner |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | |
+| `PLAN_DAILY_LIMIT` | `10` | AI trip plans per user per day (Sri Lanka time); `0` = no limit |
+| `AI_AT_ONCE` | `60` | AI answers and plans made at the same time; more people wait in line |
+| `SITE_URL` | `https://yathratravel.duckdns.org` | For links in emails |
 | `CHAT_DAILY_LIMIT` | `14` | YATHRA AI messages per user per day (Sri Lanka time); `0` = no limit. Restart the backend after a change |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from [Google Cloud](https://console.cloud.google.com/apis/credentials) | Continue with Google. Redirect URIs: `http://localhost:8000/api/auth/google/callback` and `https://yathratravel.duckdns.org/api/auth/google/callback`. Empty = off |
 | `GOOGLE_MAPS_API_KEY` | empty | Needs the Routes API enabled. Empty = mock router |
@@ -447,10 +450,20 @@ because the server has only 1 GB of memory.
 | PATCH | `/api/profile` | Bearer | `{full_name}` | user |
 | PUT | `/api/profile/preferences` | Bearer | `{home_city, interests[], travel_style, default_travelers, language}` | preferences (create or replace) |
 | POST | `/api/profile/password` | Bearer | `{current_password, new_password}` | `{access_token}` for this browser; every other login ends. `400` if the current password is wrong |
+| POST | `/api/profile/close/code` | Bearer (traveller) | | emails the code for `close`, or for `keep` when the account is being closed |
+| POST | `/api/profile/close` | Bearer (traveller) | `{code}` | `{closes_at}`: 10 days from now; asking again keeps the first date |
+| POST | `/api/profile/keep` | Bearer (traveller) | `{code}` | `{closes_at: null}`; `409` if the account is not being closed |
+| POST | `/api/bookings/{id}/cancel` | Bearer (traveller) | optional `{reason}` | booking; cancelled at once while it waits for an answer, otherwise `cancellation.status` is `open` until the partner answers |
+| POST | `/api/partners/bookings/{id}/cancellation` | Bearer (partner) | `{approve, reply}` | booking; `reply` is required to refuse |
+| GET | `/api/trips/{id}/plan/changes` | Bearer (traveller) | | `[{kind, text}]` that got worse since the plan was made |
+| POST | `/api/trips/{id}/plan/keep` | Bearer (traveller) | | `204`; the plan stays and the changes are not shown again |
+| GET | `/api/notifications` | Bearer (traveller) | | `{items[20], unread}`; also closes requests nobody answered in time |
+| POST | `/api/notifications/read?up_to={id}` | Bearer (traveller) | | `204` |
 | GET | `/api/trips` | Bearer | | the user's trips, by start date |
 | POST | `/api/trips` | Bearer | trip | `201` trip |
 | GET / PUT / DELETE | `/api/trips/{id}` | Bearer | trip (PUT) | trip / trip / `204`; `404` if missing **or another user's** |
 | POST | `/api/trips/{id}/plan` | Bearer | optional `{vehicle, departure_time "HH:MM", travel_style}` | `{sources, warnings, settings, routes[], recommended_route_id, recommendation_reason, budget, weather[], itinerary[], tips[]}`; also saved as the trip's plan (replaces the old one); `404` if not the user's trip |
+| GET | `/api/trips/plan-usage` | Bearer | | `{limit, left}` plans today; both `null` when there is no limit |
 | GET | `/api/trips/{id}/plan` | Bearer | | the saved plan + `options`; `404` if none yet |
 | POST | `/api/chat` | Bearer | `{message, history[], voice}` (history = the last reply's `history`) | `{reply, history[], actions[], usage}`; action `trip_created` has `trip_id`. `429` when today's messages are used up; `503` if the LLM is down or has no key (then the message does not count) |
 | GET | `/api/chat/usage` | Bearer | | `{limit, left}` for today; both `null` without a limit |
@@ -599,7 +612,7 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 | The first Google login removes the password of an account whose email was never checked | Someone else could have made that account with the owner's address. "Forgot password" sets a new one. |
 | A login token holds a mark made from the password hash | Changing the password ends every earlier login, also a stolen one, without a list of tokens or a new column. |
 | No made-up stats | The hero shows the proposal's targets (70%, ±5%, live alerts) instead of invented user counts. |
-| Footer contact details | `hello@yathra.lk` and `+94 11 000 0000` are **placeholders**. Replace them with real ones. |
+| Footer contact details | The project Gmail address. There is no phone number: add a real one in `Footer.jsx` if there is one. |
 
 ---
 
@@ -629,8 +642,12 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
   open form is lost. Closing one tab does not log out. A browser set to "continue where you left off" may keep the login.
 - The login limit uses the address of the connection. Behind a reverse proxy, start uvicorn with `--proxy-headers` and
   `--forwarded-allow-ips`, or all visitors count as one address.
-- Only the chat has a daily limit. Making a trip plan also uses Gemini and has none, and one person can still open
-  several accounts.
+- Chat messages and trip plans have a daily limit per account, but one person can still open several accounts.
+- Editing a trip drops its plan, also when no plans are left that day (the form warns first).
+- Two plans for the same trip at the same moment: the second one to finish can get a 500 (the first is saved).
+  One login at a time makes this rare, but two tabs of the same browser can still do it.
+- The jobs in `app/jobs.py` run inside the one backend process, so nothing is closed or checked while it is stopped.
+  They catch up after a start.
 - `closed_days` counts for the first day only: a vehicle hire cannot start on a closed day but may run over one.
 - The trip page shows the cost with partner prices, but the LLM writes its tips before partners are
   matched, so a tip may still quote the average-based estimate (for example "205,330 exceeds your budget"
@@ -676,6 +693,56 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: Cancelling, deadlines, closing accounts, plan warnings
+- **Cancelling a booking:** at once while the partner has not answered. Once accepted, the traveller asks, and the booking
+  (and the room) stays until the partner agrees. Refusing needs a reason. Both sides get emails. (table
+  `booking_cancellations`, `BookingCard.jsx`)
+- **Time to answer:** 48 hours, 24 when the trip is in 2 days, 12 when it is tomorrow, 3 when it is today
+  (`booking_news.reply_by`). Both sides see it. Then the server cancels the request and tells the traveller.
+- **Jobs** (`app/jobs.py`): work the server does by itself every 5 minutes, started with the app.
+- **Closing an account** (`app/closing.py`, table `account_closures`): a code from the email starts 10 days in which
+  everything works and another code stops it. Then `status` becomes `terminated` and no login works (password, Google,
+  reset). Nothing is removed from the tables: deleting for good is for the admin panel. New profile page with tabs.
+- **One login at a time** (table `login_sessions`): a new login ends the one before, which says why. For both roles.
+- **Plan warnings** (`app/plan_watch.py`, table `plan_changes`): bell, email and a box on the trip page when heavy rain is
+  newly expected (trips within 7 days) or serious news appears (within 3 days). "Make a new plan" uses one of the 10.
+- **Editing a trip** warns that the saved plan will be removed, and says how many plans are left.
+- **Day in Sri Lanka** is used everywhere on the server; between 00:00 and 05:30 it used the day before.
+- **Checks on input:** names need two letters (any language) and no digits or symbols; booking phone numbers 7 to 15
+  digits; a blank trip title becomes "My trip".
+- **robots.txt, sitemap.xml and a link preview** (`images/share.jpg`) for WhatsApp, Facebook and X.
+- **Phones:** the YATHRA AI van no longer covers the last buttons of a page.
+- **Verified:** 136 backend tests and headless Chrome for the whole flow on both sides, with emails captured, not sent.
+  Not tested: real emails, the link preview in WhatsApp itself, the new tables on a real PostgreSQL.
+
+### 2027-01-01: Booking answers, security headers
+- **Booking answers:** when a partner accepts or declines, the traveller gets an email and a notification under the new
+  bell, and sees "Booking confirmed" or "Not accepted" with the reason. Declining needs a reason (three ready ones in
+  `BookingCard.jsx`). Requests with no answer before the start date become `expired` ("No reply"); this happens when
+  either side looks at bookings. (`app/booking_news.py`, `routers/notifications.py`, new table `notifications`)
+- **Notices are sent in the background** (`mailer.send_notice`), so mail problems never stop an answer. Partner emails can
+  use it too.
+- **Footer** shows the real email address; the made-up phone number is gone. Privacy Policy updated.
+- **Security headers** in `deploy/setup-server.sh` (no framing by other sites, no content guessing, HTTPS only). They must
+  be added once by hand on a server that is already set up.
+- **Verified:** all backend tests (new: `test_booking_answers.py`); the whole flow as traveller and partner in headless
+  Chrome with emails captured, not sent. The nginx headers were not tested.
+
+### 2027-01-01: Slow AI no longer stops the site, 10 trip plans a day
+- **Database connections** are given back while waiting for AI, maps, weather or news (`release()` in `app/database.py`).
+  Before, each waiting request kept one of the 15. When the news feeds are being read, others use the stored stories.
+- **AI has its own 60 threads** (`AI_AT_ONCE`, `app/ai_pool.py`), apart from the 40 for the other pages. More people wait
+  in line, first come first served; only after 90 seconds without a turn are they asked to try again. After 10 seconds
+  the plan and the chat say that they are still working.
+- **A crowd no longer locks the server up:** at most 30 requests use the database at once and the rest wait without a
+  thread (`get_db()` in `app/database.py`). Before, 150 people at once ended in connection timeouts.
+- **10 trip plans per user per day** (`PLAN_DAILY_LIMIT`, new table `plan_usage`, `GET /api/trips/plan-usage`). The trip
+  page says how many are left from 3 down, and switches the plan and fix buttons off at 0. Failed plans do not count.
+- **Verified:** 105 backend tests (new: `test_ai_load.py`). Local server with AI answers of 8 seconds: 45 chats at once
+  all answered in under 10 seconds (pages 0.2 s), 150 at once all answered within 25 seconds (pages 0.5 s). Plan warnings
+  at 3, 2, 1 and 0 and the waiting texts in headless Chrome at phone size. Not measured on the live server or against
+  Gemini's own rate limit.
 
 ### 2027-01-01: Smaller downloads
 - **Photos** are now WebP in several widths and the browser picks the one that fits (`components/ui/Photo.jsx`). Photos
