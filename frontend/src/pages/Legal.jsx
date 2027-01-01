@@ -68,7 +68,7 @@ const PAGES = {
         'The business you send a booking request to sees your name, phone number, message, dates and number of guests.',
         'Anyone who opens a business on YATHRA can see its reviews, with the first name and last initial of the writer.',
         'Google: Gemini receives your trip details to write a plan, and, when you use YATHRA AI chat, your messages, name and preferences. Google Maps receives the places on your route. Do not type sensitive information into the chat.',
-        'Our email service (Gmail) delivers codes to your address. Weather comes from Open-Meteo, which gets only the location of the place, and map pictures load in your browser from OpenStreetMap.',
+        'Our email service (Gmail) delivers codes and news about your bookings to your address. Weather comes from Open-Meteo, which gets only the location of the place, and map pictures load in your browser from OpenStreetMap.',
         'If you use voice in the chat, your browser’s own speech service turns it into text.',
       ]],
       ['Cookies and your browser', [

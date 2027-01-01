@@ -106,6 +106,10 @@ export const api = {
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: 'POST', auth: true }),
   reviewBooking: (id, payload) => request(`/api/bookings/${id}/review`, { method: 'PUT', body: payload, auth: true }),
 
+  notifications: () => request('/api/notifications', { auth: true }),
+  /** Marks this notification and all older ones as seen. */
+  readNotifications: (id) => request(`/api/notifications/read?up_to=${id}`, { method: 'POST', auth: true }),
+
   chatUsage: () => request('/api/chat/usage', { auth: true }),
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
 

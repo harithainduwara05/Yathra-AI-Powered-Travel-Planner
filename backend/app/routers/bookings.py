@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import reviews
+from .. import booking_news, reviews
 from ..availability import Availability, open_on, price, units_needed
 from ..database import get_db
 from ..models import PartnerBooking, PartnerBusiness, PartnerReview, PartnerService, Trip, User
@@ -29,6 +29,7 @@ def _out(b: PartnerBooking, name: str, review: PartnerReview | None = None) -> T
 
 @router.get("", response_model=list[TravellerBookingOut])
 def my_bookings(user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    booking_news.close_unanswered(db, PartnerBooking.traveller_id == user.id)
     rows = db.execute(select(PartnerBooking, PartnerBusiness.name, PartnerReview)
                       .join(PartnerBusiness, PartnerBusiness.id == PartnerBooking.business_id)
                       .outerjoin(PartnerReview, PartnerReview.booking_id == PartnerBooking.id)

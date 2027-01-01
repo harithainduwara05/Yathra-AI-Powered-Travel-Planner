@@ -80,6 +80,7 @@ export const BOOKING_STATUS = {
   accepted: { label: 'Accepted', cls: 'bg-brand-50 text-brand-700 border-brand-200' },
   declined: { label: 'Declined', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
   cancelled: { label: 'Cancelled by traveller', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+  expired: { label: 'Not answered in time', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
 }
 
 // ---- Location ----

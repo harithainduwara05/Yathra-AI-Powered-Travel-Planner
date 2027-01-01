@@ -10,7 +10,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import reviews
+from .. import booking_news, reviews
 from ..availability import Availability
 from ..catalog import PARTNER_CATEGORIES
 from ..config import get_settings
@@ -248,6 +248,7 @@ def _booking_out(b: PartnerBooking, name: str) -> PartnerBookingOut:
 @router.get("/businesses/{business_id}/bookings", response_model=list[PartnerBookingOut])
 def business_bookings(business_id: int, user: User = Depends(require_partner), db: Session = Depends(get_db)):
     b = _own_business(business_id, user, db)
+    booking_news.close_unanswered(db, PartnerBooking.business_id == b.id)
     rows = db.execute(select(PartnerBooking, User.full_name).join(User, User.id == PartnerBooking.traveller_id)
                       .where(PartnerBooking.business_id == b.id).order_by(PartnerBooking.id.desc())).all()
     return [_booking_out(x, name) for x, name in rows]
@@ -281,7 +282,10 @@ def reply_to_booking(booking_id: int, data: BookingReply, user: User = Depends(r
             service, booking.start_date, booking.end_date, booking.guests)
         if not free:
             raise HTTPException(status.HTTP_409_CONFLICT, "Those dates are full or blocked, so this cannot be accepted")
+    elif not data.reply:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please give a reason, so the traveller knows why")
     booking.status, booking.reply = data.status, data.reply
     db.commit()
+    booking_news.answered(db, booking)
     db.refresh(booking)
     return _booking_out(booking, db.get(User, booking.traveller_id).full_name)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarCheck, CalendarDays, ChevronRight, MessageSquareQuote, Star, Users, Wallet } from 'lucide-react'
+import { CalendarCheck, CalendarDays, ChevronRight, MessageSquareQuote, Search, Star, Users, Wallet } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import { Alert } from '../../components/AuthLayout'
 import PlaceDrawer from '../../components/places/PlaceDrawer'
 import ReviewForm from '../../components/places/ReviewForm'
@@ -11,7 +12,9 @@ import { api } from '../../lib/api'
 import { MY_BOOKING_STATUS } from '../../lib/places'
 import { formatLKR, formatRange, todayISO } from '../../lib/travel'
 
-function BookingItem({ booking: b, onChange, onOpen }) {
+const REFRESH_MS = 30_000 // how often answers are looked for while the page is open
+
+function BookingItem({ booking: b, marked, onChange, onOpen }) {
   const [rating, setRating] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -33,7 +36,7 @@ function BookingItem({ booking: b, onChange, onOpen }) {
   }
 
   return (
-    <GlassCard as="li" strong className="p-5">
+    <GlassCard as="li" strong id={`booking-${b.id}`} className={`scroll-mt-28 p-5 ${marked ? 'ring-2 ring-brand-500' : ''}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <button type="button" onClick={() => onOpen(b)} className="group inline-flex items-center gap-1 text-left font-extrabold text-ink hover:text-brand-700">
@@ -50,8 +53,12 @@ function BookingItem({ booking: b, onChange, onOpen }) {
       </dl>
       {b.reply && (
         <p className="mt-3 flex gap-2 rounded-2xl bg-white/70 px-3.5 py-2.5 text-sm text-ink-soft">
-          <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /><span><b className="text-ink">{b.business_name}:</b> {b.reply}</span>
+          <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /><span className="min-w-0 whitespace-pre-line break-words"><b className="text-ink">{b.status === 'declined' ? 'Reason' : b.business_name}:</b> {b.reply}</span>
         </p>
+      )}
+      {b.status === 'expired' && <p className="mt-3 text-sm text-ink-soft">{b.business_name} did not answer before your start date, so this request is closed.</p>}
+      {['declined', 'expired'].includes(b.status) && (
+        <div className="mt-4"><Button size="sm" variant="outline" to={b.trip_id ? `/dashboard/trips/${b.trip_id}` : '/dashboard/trips'}><Search className="h-4 w-4" />Find another place</Button></div>
       )}
       {error && <div className="mt-3"><Alert>{error}</Alert></div>}
 
@@ -96,13 +103,21 @@ export default function Bookings() {
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
   const [attempt, setAttempt] = useState(0)
+  const { hash, key } = useLocation() // #booking-12 comes from a notification
+  const loaded = Boolean(bookings)
   const close = useCallback(() => setOpen(null), [])
 
   useEffect(() => {
     let live = true
-    api.myBookings().then((b) => live && setBookings(b)).catch((err) => live && setError(err.message))
-    return () => { live = false }
-  }, [attempt])
+    const load = (quiet) => api.myBookings().then((b) => live && setBookings(b)).catch((err) => live && !quiet && setError(err.message))
+    load()
+    const timer = setInterval(() => { if (!document.hidden) load(true) }, REFRESH_MS)
+    return () => { live = false; clearInterval(timer) }
+  }, [attempt, key])
+
+  useEffect(() => {
+    if (loaded && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+  }, [loaded, hash, key])
 
   if (error) return <ErrorState message={error} onRetry={() => { setError(''); setAttempt((n) => n + 1) }} />
   if (!bookings) return <Spinner full />
@@ -117,7 +132,7 @@ export default function Bookings() {
 
   const list = (items) => (
     <ul className="flex flex-col gap-4">
-      {items.map((b) => <BookingItem key={b.id} booking={b} onChange={replace} onOpen={openPlace} />)}
+      {items.map((b) => <BookingItem key={b.id} booking={b} marked={hash === `#booking-${b.id}`} onChange={replace} onOpen={openPlace} />)}
     </ul>
   )
 

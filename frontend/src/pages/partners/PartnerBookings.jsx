@@ -17,14 +17,14 @@ export default function PartnerBookings() {
   const groups = {
     pending: bookings.filter((b) => b.status === 'pending'),
     upcoming: bookings.filter((b) => b.status === 'accepted' && b.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date)),
-    history: bookings.filter((b) => ['declined', 'cancelled'].includes(b.status) || (b.status === 'accepted' && b.end_date < today)),
+    history: bookings.filter((b) => ['declined', 'cancelled', 'expired'].includes(b.status) || (b.status === 'accepted' && b.end_date < today)),
   }
   const tabs = [['pending', 'Pending'], ['upcoming', 'Upcoming'], ['history', 'History']]
     .map(([value, label]) => ({ value, label: `${label} (${groups[value].length})` }))
   const empty = {
     pending: 'No requests are waiting. New ones show up here by themselves.',
     upcoming: 'No accepted bookings ahead.',
-    history: 'Past, declined and cancelled bookings will be listed here.',
+    history: 'Past, declined, cancelled and unanswered bookings will be listed here.',
   }
 
   return (

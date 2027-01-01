@@ -118,6 +118,22 @@ class ProfileUpdate(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
 
 
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    kind: str
+    title: str
+    body: str
+    link: str
+    read: bool
+    created_at: datetime
+
+
+class NotificationsOut(BaseModel):
+    items: list[NotificationOut]
+    unread: int
+
+
 class PasswordChange(BaseModel):
     current_password: str
     new_password: NewPassword

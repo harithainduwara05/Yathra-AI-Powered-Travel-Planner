@@ -11,6 +11,9 @@ import GlassCard from '../ui/GlassCard'
 /** wa.me needs the full number without +, spaces or the leading 0 of a local number. */
 const whatsappUrl = (phone) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0(?=\d{9}$)/, '94')}`
 
+// The traveller gets the reason by email and on their bookings page
+const REASONS = ['We are full on those dates', 'We are closed on those dates', 'Your group is too big for us']
+
 export default function BookingCard({ booking: b }) {
   const { reply } = usePartner()
   const [answer, setAnswer] = useState(null) // 'accepted' | 'declined' while writing the reply
@@ -55,9 +58,19 @@ export default function BookingCard({ booking: b }) {
 
       {answer && (
         <div className="mt-4">
+          {answer === 'declined' && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {REASONS.map((r) => (
+                <button key={r} type="button" aria-pressed={text === r} onClick={() => setText(r)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold ring-1 transition ${text === r ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white/80 text-ink-soft ring-ink/10 hover:text-ink'}`}>
+                  {r}
+                </button>
+              ))}
+            </div>
+          )}
           <Textarea
-            label={answer === 'accepted' ? 'Message with your confirmation (optional)' : 'Reason (optional)'} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder={answer === 'accepted' ? 'How to find you, how to pay, what to bring…' : 'e.g. We are full on those dates'}
+            label={answer === 'accepted' ? 'Message with your confirmation (optional)' : 'Reason (the traveller will see it)'} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={answer === 'accepted' ? 'How to find you, how to pay, what to bring…' : 'Choose one above or write your own'}
           />
         </div>
       )}
@@ -72,8 +85,8 @@ export default function BookingCard({ booking: b }) {
         )}
         {answer && (
           <>
-            <Button size="sm" onClick={send} disabled={busy}>{busy ? 'Sending…' : answer === 'accepted' ? 'Confirm booking' : 'Send decline'}</Button>
-            <Button size="sm" variant="glass" onClick={() => { setAnswer(null); setError('') }} disabled={busy}>Back</Button>
+            <Button size="sm" onClick={send} disabled={busy || (answer === 'declined' && !text.trim())}>{busy ? 'Sending…' : answer === 'accepted' ? 'Confirm booking' : 'Send decline'}</Button>
+            <Button size="sm" variant="glass" onClick={() => { setAnswer(null); setText(''); setError('') }} disabled={busy}>Back</Button>
           </>
         )}
         {!answer && (

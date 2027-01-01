@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     # After this many wrong passwords an account is locked for that address, for this long
     login_max_attempts: int = 5
     login_lock_minutes: int = 15
+    site_url: str = "https://yathratravel.duckdns.org"  # for links in emails
     cors_origins: str = "http://localhost:5173"
 
     # Sign-up codes by email. An empty host switches the check off: accounts are then made at once.

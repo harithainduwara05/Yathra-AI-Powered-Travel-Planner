@@ -8,6 +8,7 @@ import { initials } from '../../lib/travel'
 import ChatPanel from '../assistant/ChatPanel'
 import VanLauncher from '../assistant/VanLauncher'
 import Logo from '../Logo'
+import Notifications from './Notifications'
 import { ErrorState, Spinner } from '../ui/States'
 
 const NAV = [
@@ -165,7 +166,10 @@ export default function DashboardLayout() {
         <nav className="container-page" aria-label="Dashboard">
           <div className="glass-strong flex items-center justify-between rounded-[1.6rem] px-4 py-2 sm:px-5">
             <Logo />
-            <ProfileMenu onAssistant={() => setAssistantOpen(true)} />
+            <div className="flex items-center gap-1 sm:gap-2">
+              <Notifications />
+              <ProfileMenu onAssistant={() => setAssistantOpen(true)} />
+            </div>
           </div>
         </nav>
       </header>
