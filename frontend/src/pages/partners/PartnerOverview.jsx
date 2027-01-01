@@ -9,7 +9,7 @@ import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
 import { useAuth } from '../../context/AuthContext'
 import { usePartner } from '../../context/PartnerContext'
 import { mediaUrl } from '../../lib/api'
-import { categoryOf, placesInRange, unitShort } from '../../lib/partners'
+import { categoryOf, needsAnswer, placesInRange, unitShort } from '../../lib/partners'
 import { formatDate, formatLKR, todayISO } from '../../lib/travel'
 
 function Stat({ icon: Icon, label, value }) {
