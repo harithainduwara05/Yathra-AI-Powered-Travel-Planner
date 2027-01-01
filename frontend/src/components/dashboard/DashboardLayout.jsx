@@ -174,7 +174,8 @@ export default function DashboardLayout() {
         </nav>
       </header>
 
-      <main className="container-page py-6 sm:py-8">
+      {/* Room at the end on phones, so the van does not cover the last buttons */}
+      <main className="container-page pb-28 pt-6 sm:py-8">
         {closesAt && (
           <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50/95 px-5 py-3.5 text-sm text-amber-900">
             <p><b>Your account closes on {formatTime(closesAt)}.</b> After that it cannot be undone.</p>
