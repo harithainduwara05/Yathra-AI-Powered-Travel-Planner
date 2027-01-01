@@ -60,6 +60,7 @@ server {
     root $APP/frontend/dist;
     index index.html;
     client_max_body_size 10m;  # partner photos are up to 8 MB
+    include snippets/yathra-security.conf;
 
     # No slash after the port: the backend's own paths start with /api
     location ~ ^/(api|uploads)/ {
@@ -87,14 +88,26 @@ server {
     location /assets/ {
         try_files \$uri =404;
         add_header Cache-Control "public, max-age=31536000, immutable";
+        include snippets/yathra-security.conf;
     }
 
     location / {
         try_files \$uri \$uri/ /index.html;
         add_header Cache-Control "no-cache";
+        include snippets/yathra-security.conf;
     }
 }
 NGINX
+# A location with its own add_header drops the ones above it, so every such block includes this file
+sudo mkdir -p /etc/nginx/snippets
+sudo tee /etc/nginx/snippets/yathra-security.conf >/dev/null <<'HEADERS'
+add_header X-Frame-Options "DENY" always;
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), geolocation=(self), microphone=(self)" always;
+add_header Strict-Transport-Security "max-age=15552000" always;
+HEADERS
 # nginx.conf switches gzip on, but only for HTML
 sudo tee /etc/nginx/conf.d/yathra-gzip.conf >/dev/null <<'GZIP'
 gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
