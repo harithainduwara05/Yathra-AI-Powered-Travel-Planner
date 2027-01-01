@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, MapPin, Save, Type, Users, Wallet, X,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, Check, MapPin, Save, TriangleAlert, Type, Users, Wallet, X,
 } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Alert } from '../../components/AuthLayout'
@@ -14,6 +14,9 @@ import { api } from '../../lib/api'
 import {
   addDays, daysBetween, formatLKR, formatRange, INTERESTS, labelOf, todayISO, TRANSPORT, TRAVEL_STYLES,
 } from '../../lib/travel'
+
+// The same as PLAN_FIELDS in backend/app/routers/trips.py: changing one of these removes the saved plan
+const PLAN_FIELDS = ['start_city', 'destinations', 'start_date', 'end_date', 'travelers', 'transport', 'budget_lkr', 'interests']
 
 const STEPS = ['Where', 'When & who', 'Your style']
 
@@ -76,6 +79,9 @@ export default function TripForm() {
   const [step, setStep] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [hasPlan, setHasPlan] = useState(false)
+  const [left, setLeft] = useState(null) // AI plans left today, null when unknown or without a limit
+  const [confirm, setConfirm] = useState('') // status to save once they agree to lose the plan
 
   useEffect(() => {
     if (!editing) return
@@ -87,6 +93,9 @@ export default function TripForm() {
         setLoaded(true)
       })
       .catch((err) => setLoadError(err.message))
+    // Only for the warning; without them saving still works
+    api.savedPlan(id).then(() => setHasPlan(true)).catch(() => {})
+    api.planUsage().then((u) => setLeft(u.left)).catch(() => {})
   }, [editing, id])
 
   if (loadError) return <ErrorState message={loadError} />
@@ -94,6 +103,7 @@ export default function TripForm() {
 
   const set = (key) => (value) => {
     setError('')
+    setConfirm('')
     setForm((f) => ({ ...f, [key]: value }))
   }
   const onInput = (e) => set(e.target.name)(e.target.value)
@@ -132,12 +142,11 @@ export default function TripForm() {
     setStep(target)
   }
 
-  async function save(status) {
+  async function save(status, agreed = false) {
     for (let s = 0; s < STEPS.length; s++) {
       const msg = validate(s)
       if (msg) { setStep(s); setError(msg); return }
     }
-    setBusy(true)
     setError('')
     const payload = {
       title: form.title.trim() || autoTitle(names),
@@ -152,6 +161,9 @@ export default function TripForm() {
       status,
       notes: form.notes,
     }
+    const replans = editing && hasPlan && PLAN_FIELDS.some((k) => JSON.stringify(payload[k]) !== JSON.stringify(saved[k]))
+    if (replans && !agreed) return setConfirm(status)
+    setBusy(true)
     try {
       const trip = editing ? await api.updateTrip(id, payload) : await api.createTrip(payload)
       navigate(`/dashboard/trips/${trip.id}`, { replace: editing })
@@ -272,6 +284,20 @@ export default function TripForm() {
         {stepBody[step]}
 
         {error && <div className="mt-6"><Alert>{error}</Alert></div>}
+
+        {confirm && (
+          <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900">
+            <p className="flex items-center gap-2 font-bold"><TriangleAlert className="h-5 w-5 shrink-0" />Your current AI plan will be removed</p>
+            <p className="mt-1">
+              These changes do not fit the plan you have, so you will need to make a new one.
+              {left === 0 ? ' You have no AI plans left today, so that is only possible after midnight.' : left !== null && ` You have ${left} AI plan${left > 1 ? 's' : ''} left today.`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => save(confirm, true)} disabled={busy}>{busy ? 'Saving…' : 'OK, save changes'}</Button>
+              <Button size="sm" variant="glass" onClick={() => setConfirm('')} disabled={busy}>Keep my plan</Button>
+            </div>
+          </div>
+        )}
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           {step > 0 ? (
