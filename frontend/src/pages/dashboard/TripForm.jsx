@@ -264,7 +264,7 @@ export default function TripForm() {
       <PageHeader
         eyebrow={editing ? 'Edit trip' : 'New trip'}
         title={editing ? form.title || 'Edit trip' : 'Plan a trip'}
-        subtitle="Choose where, when and how. The AI itinerary builder will use these details once it is ready."
+        subtitle="Choose where, when and how. YATHRA AI makes your plan from these details."
       />
 
       <GlassCard strong className="p-5 sm:p-8">

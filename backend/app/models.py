@@ -220,6 +220,18 @@ class PartnerReview(Base):
     )
 
 
+class PlanChange(Base):
+    """Something that got worse after a plan was made (plan_watch.py). The traveller decides what to do about it."""
+
+    __tablename__ = "plan_changes"
+
+    trip_id: Mapped[int] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
+    plan_of: Mapped[str] = mapped_column(String(40))  # the plan's generated_at; a newer plan starts again
+    seen: Mapped[list] = mapped_column(JSON, default=list)  # keys already told, so nothing is told twice
+    items: Mapped[list] = mapped_column(JSON, default=list)  # [{kind, text}] still waiting for the traveller
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class Notification(Base):
     """Something a user should see under the bell on their dashboard."""
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarCheck, CalendarClock, CalendarX } from 'lucide-react'
+import { Bell, CalendarCheck, CalendarClock, CalendarX, CloudRain } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 
@@ -9,6 +9,7 @@ const LOOKS = {
   'booking-declined': { icon: CalendarX, cls: 'bg-rose-50 text-rose-700' },
   'booking-cancelled': { icon: CalendarX, cls: 'bg-slate-100 text-slate-700' },
   'booking-kept': { icon: CalendarCheck, cls: 'bg-amber-50 text-amber-700' },
+  'plan-changed': { icon: CloudRain, cls: 'bg-amber-50 text-amber-700' },
   'booking-expired': { icon: CalendarClock, cls: 'bg-amber-50 text-amber-700' },
 }
 

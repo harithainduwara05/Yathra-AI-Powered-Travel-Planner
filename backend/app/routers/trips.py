@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .. import ai_pool, limits
+from .. import ai_pool, limits, plan_watch
 from ..config import get_settings
 from ..database import get_db
 from ..dates import check_trip_dates, today
@@ -156,3 +156,15 @@ def nearby(trip_id: int, user: User = Depends(require_traveller), db: Session = 
     trip = _own_trip(trip_id, user, db)
     saved = db.get(TripPlan, trip.id)
     return places.nearby(db, trip, saved.plan if saved else None, get_settings().google_maps_api_key)
+
+
+@router.get("/{trip_id}/plan/changes")
+def plan_changes(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)) -> list[dict]:
+    """Weather and news that got worse since the plan was made, until the traveller decides: [{kind, text}]."""
+    return plan_watch.waiting(db, _own_trip(trip_id, user, db).id)
+
+
+@router.post("/{trip_id}/plan/keep", status_code=status.HTTP_204_NO_CONTENT)
+def keep_plan(trip_id: int, user: User = Depends(require_traveller), db: Session = Depends(get_db)):
+    """The traveller saw the changes and keeps the plan as it is."""
+    plan_watch.keep_plan(db, _own_trip(trip_id, user, db).id)

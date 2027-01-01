@@ -78,6 +78,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
   const [picked, setPicked] = useState(null) // route shown on the map; null = the recommended one
   const [restoring, setRestoring] = useState(true)
   const [usage, setUsage] = useState(null) // plans left today
+  const [changes, setChanges] = useState([]) // worse weather or news since the plan was made
 
   // The last plan is saved on the server, so it comes back after a refresh
   useEffect(() => {
@@ -94,6 +95,18 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
       .finally(() => live && setRestoring(false))
     return () => { live = false }
   }, [trip.id])
+
+  useEffect(() => { api.planChanges(trip.id).then(setChanges).catch(() => {}) }, [trip.id])
+
+  async function keepPlan() {
+    setError('')
+    try {
+      await api.keepPlan(trip.id)
+      setChanges([])
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   useEffect(() => { api.planUsage().then(setUsage).catch(() => {}) }, []) // only a hint: the server decides
 
@@ -118,6 +131,7 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
       }
       const next = await api.planTrip(trip.id, { vehicle: vehicle || null, departure_time: departure })
       setPlan(next)
+      setChanges([])
       setUsage(next.usage)
       setPicked(null)
       setTab('days')
@@ -184,6 +198,17 @@ export default function TripPlan({ trip, onPlanned, onOpenPlace, onTripChange })
         </div>
       )}
 
+      {!over && plan && changes.length > 0 && (
+        <div role="alert" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900">
+          <p className="flex items-center gap-2 font-bold"><TriangleAlert className="h-5 w-5 shrink-0" />Something changed since you made this plan</p>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">{changes.map((c) => <li key={c.text}>{c.text}</li>)}</ul>
+          <p className="mt-2">Your plan is still the same. It is your choice: make a new plan that looks at this, or keep the one you have.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => generate()} disabled={loading || usedUp || !departure}>{loading ? 'Planning…' : 'Make a new plan'}</Button>
+            <Button size="sm" variant="glass" onClick={keepPlan} disabled={loading}>Keep my plan</Button>
+          </div>
+        </div>
+      )}
       {!over && usage?.limit && usage.left <= FEW_LEFT && (
         <p role="status" className="mt-4 flex gap-2 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-sm text-amber-800">
           <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
