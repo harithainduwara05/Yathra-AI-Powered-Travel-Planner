@@ -281,6 +281,20 @@ class LoginSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class AccountClosure(Base):
+    """The user asked to close the account. From `closes_at` on nobody can log in to it (closing.py).
+
+    Nothing is removed: the account and its data stay in the tables. Undoing in time removes this row.
+    """
+
+    __tablename__ = "account_closures"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(12), default="waiting")  # waiting | terminated
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class EmailCode(Base):
     """A sign-up code sent to an email address. Deleted once used, or when it no longer counts."""
 

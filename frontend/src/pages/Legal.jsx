@@ -76,7 +76,8 @@ const PAGES = {
       ]],
       ['How long, and your choices', [
         'We keep your data while you have an account. You can change your name, preferences, trips and listings in the app.',
-        'To get a copy of your data or have your account deleted, email us from the address of your account.',
+        'Travellers can close their account under Profile, Security. You can undo this for 10 days. After that nobody can log in to the account, but we still keep its data.',
+        'To get a copy of your data or have it deleted for good, email us from the address of your account.',
       ]],
       ['Security', [
         'Connections to the site are encrypted. Changing your password ends all other logins. No system is perfectly safe, so use a password you use nowhere else.',

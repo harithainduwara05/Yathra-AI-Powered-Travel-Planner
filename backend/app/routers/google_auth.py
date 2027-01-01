@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import google_login
+from .. import closing, google_login
 from ..config import get_settings
 from ..database import get_db
 from ..models import EmailProof, User
@@ -125,6 +125,8 @@ def find_or_create(db: Session, person: dict, role: str) -> tuple[User | None, s
         proof = user and db.get(EmailProof, user.id)
     if user is not None and user.role != role:
         return None, "other-role"
+    if user is not None and closing.is_closed(db, user.id):
+        return None, "closed"
     if proof and proof.google_sub not in (None, person["sub"]):
         return None, "failed"  # the address now belongs to another Google account
     if user is None:

@@ -11,6 +11,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import closing
 from .config import get_settings
 from .database import get_db
 from .models import LoginSession, User
@@ -118,6 +119,9 @@ def get_current_user(
 
     user = db.get(User, user_id)
     if user is None or not _same_password(user, payload):
+        raise unauthorized
+    if closing.is_closed(db, user.id):
+        unauthorized.detail = closing.CLOSED
         raise unauthorized
     # No row = has not logged in since this rule exists, so the login they have still counts
     session = db.get(LoginSession, user.id, populate_existing=True)

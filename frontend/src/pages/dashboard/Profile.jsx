@@ -1,19 +1,23 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { CheckCircle2, KeyRound, Lock, Mail, Save, SlidersHorizontal, User, UserRound, Users } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  CalendarDays, CheckCircle2, KeyRound, Lock, Mail, MapPin, Save, SlidersHorizontal, Sparkles, User, UserRound, Users,
+} from 'lucide-react'
 import { Alert } from '../../components/AuthLayout'
+import CloseAccount from '../../components/dashboard/CloseAccount'
 import Button from '../../components/ui/Button'
 import { ChipGroup, Select } from '../../components/ui/Field'
 import GlassCard from '../../components/ui/GlassCard'
 import { PasswordRules } from '../../components/ui/AuthBits'
 import Input from '../../components/ui/Input'
 import { PageHeader } from '../../components/ui/States'
+import Tabs from '../../components/ui/Tabs'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { api } from '../../lib/api'
 import { nameProblem } from '../../lib/name'
 import { passwordProblem } from '../../lib/password'
-import { initials, INTERESTS, LANGUAGES, TRAVEL_STYLES } from '../../lib/travel'
+import { initials, INTERESTS, labelOf, LANGUAGES, TRAVEL_STYLES } from '../../lib/travel'
 
 function Saved({ show }) {
   if (!show) return null
@@ -50,20 +54,13 @@ function AccountCard() {
 
   return (
     <GlassCard strong className="p-5 sm:p-6">
-      <div className="flex items-center gap-4">
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-teal-600 text-xl font-bold text-white">
-          {initials(user.full_name)}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-lg font-extrabold text-ink">{user.full_name}</p>
-          <p className="text-sm text-ink-muted">
-            Member since {new Date(user.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
-          </p>
+      <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><User className="h-4 w-4 text-brand-600" />Account details</h2>
+      <p className="mt-1 text-sm text-ink-soft">Businesses see your name when you book with them.</p>
+      <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Input label="Full name" icon={User} value={name} maxLength={120} required onChange={(e) => { setName(e.target.value); reset() }} error={name !== user.full_name ? nameProblem(name) : ''} />
+          <Input label="Email address" icon={Mail} value={user.email} disabled readOnly />
         </div>
-      </div>
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-        <Input label="Full name" icon={User} value={name} maxLength={120} required onChange={(e) => { setName(e.target.value); reset() }} error={name !== user.full_name ? nameProblem(name) : ''} />
-        <Input label="Email address" icon={Mail} value={user.email} disabled readOnly />
         {state.error && <Alert>{state.error}</Alert>}
         <div className="flex items-center gap-4">
           <Button type="submit" size="sm" disabled={state.busy || nameProblem(name) || name.trim() === user.full_name}>
@@ -141,11 +138,13 @@ function PasswordCard() {
       <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><KeyRound className="h-4 w-4 text-brand-600" />Change password</h2>
       <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
         <Input label="Current password" icon={Lock} type="password" name="current_password" autoComplete="current-password" required value={form.current_password} onChange={onChange} />
-        <Input label="New password" icon={Lock} type="password" name="new_password" autoComplete="new-password" maxLength={72} placeholder="Min. 8 characters" required value={form.new_password} onChange={onChange} error={weak} />
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Input label="New password" icon={Lock} type="password" name="new_password" autoComplete="new-password" maxLength={72} placeholder="Min. 8 characters" required value={form.new_password} onChange={onChange} error={weak} />
+          <Input label="Confirm new password" icon={Lock} type="password" name="confirm" autoComplete="new-password" required value={form.confirm} onChange={onChange} error={mismatch} />
+        </div>
         <PasswordRules value={form.new_password} />
-        <Input label="Confirm new password" icon={Lock} type="password" name="confirm" autoComplete="new-password" required value={form.confirm} onChange={onChange} error={mismatch} />
         {state.error && <Alert>{state.error}</Alert>}
-        <p className="text-xs text-ink-muted">This logs you out on every other device and browser. Joined with Google or forgot it? <Link to="/forgot-password" state={{ email: user.email }} className="font-semibold text-brand-700 hover:underline">Set a password by email</Link>.</p>
+        <p className="text-xs text-ink-muted">Joined with Google or forgot it? <Link to="/forgot-password" state={{ email: user.email }} className="font-semibold text-brand-700 hover:underline">Set a password by email</Link>.</p>
         <div className="flex items-center gap-4">
           <Button type="submit" size="sm" disabled={state.busy}>{state.busy ? 'Updating…' : 'Update password'}</Button>
           <Saved show={state.saved} />
@@ -155,16 +154,56 @@ function PasswordCard() {
   )
 }
 
+/** Who this is, next to every tab. */
+function Summary() {
+  const { user } = useAuth()
+  const { preferences, placeBySlug } = useProfile()
+  const facts = [
+    [MapPin, 'Home city', placeBySlug(preferences.home_city)?.name],
+    [Sparkles, 'Travel style', labelOf(TRAVEL_STYLES, preferences.travel_style)],
+    [Users, 'Usual travellers', preferences.default_travelers],
+    [CalendarDays, 'Member since', new Date(user.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })],
+  ]
+  return (
+    <GlassCard strong className="overflow-hidden lg:sticky lg:top-28">
+      <div className="h-20 bg-gradient-to-r from-brand-600 to-teal-500" />
+      <div className="-mt-10 px-5 pb-5 text-center">
+        <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-teal-600 text-2xl font-bold text-white ring-4 ring-white">
+          {initials(user.full_name)}
+        </span>
+        <p className="mt-3 break-words text-lg font-extrabold text-ink">{user.full_name}</p>
+        <p className="break-words text-sm text-ink-muted">{user.email}</p>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-ink/5 p-5 text-sm lg:grid-cols-1">
+        {facts.map(([Icon, label, value]) => (
+          <div key={label} className="lg:flex lg:items-center lg:justify-between lg:gap-3">
+            <dt className="flex items-center gap-2 text-ink-muted"><Icon className="h-4 w-4 shrink-0 text-brand-600" />{label}</dt>
+            <dd className="font-bold text-ink lg:text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </GlassCard>
+  )
+}
+
+const TABS = [
+  { value: 'profile', label: 'Profile', icon: UserRound },
+  { value: 'security', label: 'Security', icon: KeyRound },
+]
+
 export default function Profile() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'security' ? 'security' : 'profile'
+
   return (
     <>
-      <PageHeader eyebrow={<span className="inline-flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5" />Profile</span>} title="Your profile" subtitle="Your account details and travel preferences." />
-      <div className="grid gap-5 xl:grid-cols-[22rem_1fr]">
-        <div className="flex flex-col gap-5">
-          <AccountCard />
-          <PasswordCard />
+      <PageHeader eyebrow={<span className="inline-flex items-center gap-1.5"><UserRound className="h-3.5 w-3.5" />Profile</span>} title="Your profile" subtitle="Your account details, travel preferences and password." />
+      <div className="grid items-start gap-5 lg:grid-cols-[19rem_1fr]">
+        <Summary />
+        <div className="flex min-w-0 flex-col gap-5">
+          <Tabs label="Profile sections" items={TABS} value={tab} onChange={(v) => setParams(v === 'profile' ? {} : { tab: v }, { replace: true })} />
+          {tab === 'profile' ? <><AccountCard /><PreferencesCard /></> : <><PasswordCard /><CloseAccount /></>}
         </div>
-        <PreferencesCard />
       </div>
     </>
   )

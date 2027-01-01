@@ -24,7 +24,7 @@ export function useEmailCode(sendCode = api.sendEmailCode) {
     setOpen(required)
     return required
   }
-  return { open, sent, send, start, close: () => setOpen(false) }
+  return { open, sent, send, start, close: () => setOpen(false), reset: () => { setOpen(false); setSent(null) } }
 }
 
 /** `onVerify(code)` does what the code is for; what it throws is shown here. */

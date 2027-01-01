@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
-from . import booking_news, database
+from . import booking_news, closing, database
 
 log = logging.getLogger("uvicorn.error")
 FIRST_AFTER = 20  # seconds after the start
@@ -15,6 +15,7 @@ EVERY = 300
 # (job, run it every n-th time)
 JOBS: list[tuple[Callable[[Session], None], int]] = [
     (booking_news.close_unanswered, 1),
+    (closing.finish, 1),
 ]
 
 

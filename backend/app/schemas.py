@@ -128,10 +128,19 @@ class PreferencesOut(PreferencesIn):
 class ProfileOut(BaseModel):
     user: UserOut
     preferences: PreferencesOut | None
+    closes_at: datetime | None = None  # set when the user asked to close the account
 
 
 class ProfileUpdate(BaseModel):
     full_name: PersonName
+
+
+class AccountCode(BaseModel):
+    code: str | None = Field(default=None, max_length=10)  # from the email; not needed when the server sends none
+
+
+class AccountClosing(BaseModel):
+    closes_at: datetime | None
 
 
 class NotificationOut(BaseModel):

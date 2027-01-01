@@ -111,6 +111,11 @@ export const api = {
   /** Marks this notification and all older ones as seen. */
   readNotifications: (id) => request(`/api/notifications/read?up_to=${id}`, { method: 'POST', auth: true }),
 
+  /** Code to close the account, or to keep it when it is being closed. */
+  sendCloseCode: () => request('/api/profile/close/code', { method: 'POST', auth: true }),
+  closeAccount: (code) => request('/api/profile/close', { method: 'POST', body: { code }, auth: true }),
+  keepAccount: (code) => request('/api/profile/keep', { method: 'POST', body: { code }, auth: true }),
+
   chatUsage: () => request('/api/chat/usage', { auth: true }),
   chat: (payload) => request('/api/chat', { method: 'POST', body: payload, auth: true }),
 

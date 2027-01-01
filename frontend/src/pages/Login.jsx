@@ -11,6 +11,7 @@ import { useLoginIntro } from '../context/loginIntro'
 const GOOGLE_PROBLEMS = {
   cancelled: 'Google login was cancelled. You can try again or use your password.',
   expired: 'That took too long. Please try Google again.',
+  closed: 'This account was closed, so it cannot be used any more.',
   failed: 'Google login did not work. Please try again or use your password.',
   off: 'Google login is not available right now. Please use your email and password.',
 }
@@ -40,7 +41,7 @@ export default function Login({ portal = 'traveller' }) {
     ? isPartnerPortal
       ? 'Sign in with a partner account to access the Partner Dashboard.'
       : 'Sign in with a traveller account to access your Traveller Dashboard.'
-    : typeof location.state?.expired === 'string' ? `${location.state.expired} If that was not you, change your password.`
+    : typeof location.state?.expired === 'string' ? `${location.state.expired}${location.state.expired.startsWith('You were logged out') ? ' If that was not you, change your password.' : ''}`
       : location.state?.expired ? 'Your session has expired. Log in again to continue where you were.' : ''
 
   const onChange = (e) => {

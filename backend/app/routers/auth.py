@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import email_codes, limits
+from .. import closing, email_codes, limits
 from ..config import get_settings
 from ..database import get_db
 from ..models import EmailProof, User
@@ -16,6 +16,11 @@ from ..security import (
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _not_closed(db: Session, user: User) -> None:
+    if closing.is_closed(db, user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, closing.CLOSED)
 
 
 EMAIL_TAKEN = "An account with this email already exists"
@@ -65,6 +70,7 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
     if user is None or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
     limits.login_succeeded(db, email, ip)
+    _not_closed(db, user)
     if data.role is not None and user.role != data.role:
         if data.role == "partner":
             raise HTTPException(
@@ -86,8 +92,10 @@ def forgot_password(data: EmailCodeIn, request: Request, db: Session = Depends(g
     email, s = data.email.lower(), get_settings()
     if not s.smtp_host:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Password reset is not available right now.")
-    if db.scalar(select(User).where(User.email == email)) is None:
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no YATHRA account with this email. Check it, or sign up.")
+    _not_closed(db, user)
     email_codes.send(db, email, request.client.host if request.client else "", "reset")
     return EmailCodeOut(required=True, resend_seconds=email_codes.RESEND_SECONDS, expires_minutes=s.email_code_minutes)
 
@@ -111,6 +119,7 @@ def reset_password(data: PasswordReset, db: Session = Depends(get_db)):
     user = user_for_reset(db, data.reset_token)
     if user is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This password reset has expired. Please start again.")
+    _not_closed(db, user)
     user.hashed_password = hash_password(data.new_password)
     limits.forget_logins(db, user.email)
     if db.get(EmailProof, user.id) is None:

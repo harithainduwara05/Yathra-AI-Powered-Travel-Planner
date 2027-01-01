@@ -13,7 +13,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     onSessionExpired((reason = '') => {
-      setExpired(reason.startsWith('You were logged out') ? reason : true)
+      setExpired(reason && !reason.startsWith('Invalid') ? reason : true)
       setUser(null) // ProtectedRoute then sends them to the login page
     })
     return () => onSessionExpired(() => {})

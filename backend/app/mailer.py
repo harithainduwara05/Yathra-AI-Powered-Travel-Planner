@@ -50,6 +50,9 @@ TEXTS = {
     "signup": ("Enter this code on the sign-up page to create your account:", "No account is made without the code."),
     "reset": ("Enter this code to choose a new password:",
               "Your password stays the same without the code. Never give it to anyone."),
+    "close": ("Enter this code to close your YATHRA account:",
+              "Your account stays open without the code. Never give it to anyone."),
+    "reopen": ("Enter this code to keep your YATHRA account:", "Never give this code to anyone."),
 }
 
 

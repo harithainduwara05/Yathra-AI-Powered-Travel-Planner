@@ -1,4 +1,5 @@
-"""Six-digit codes that prove someone owns an email address, for signing up and for a forgotten password.
+"""Six-digit codes that prove someone owns an email address, for signing up, a forgotten password,
+closing an account and keeping it after all.
 
 When signing up, the account is made only after the code is right, so nothing about the person is stored before that.
 Without SMTP settings that check is off and accounts are made at once.
@@ -19,7 +20,7 @@ from . import mailer
 from .config import get_settings
 from .models import EmailCode
 
-Purpose = Literal["signup", "reset"]  # part of the hash, so a code only works for what it was sent for
+Purpose = Literal["signup", "reset", "close", "reopen"]  # part of the hash, so a code only works for what it was sent for
 RESEND_SECONDS = 60
 WINDOW = timedelta(hours=1)
 MAX_PER_EMAIL = 5  # codes per WINDOW, so nobody can flood a stranger's inbox
