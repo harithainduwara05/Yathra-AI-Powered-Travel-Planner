@@ -7,6 +7,7 @@ import Logo from '../../components/Logo'
 import { DetailsFields, LocationFields } from '../../components/partners/BusinessFields'
 import PhotoUpload from '../../components/partners/PhotoUpload'
 import ServiceFields from '../../components/partners/ServiceFields'
+import Photo from '../../components/ui/Photo'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { LegalLink, PasswordRules } from '../../components/ui/AuthBits'
@@ -36,7 +37,7 @@ function readDraft(user) {
 function Frame({ children, wide = false }) {
   return (
     <div className="partner-ui relative isolate grid min-h-[100svh] place-items-center p-4 sm:p-8 animate-page">
-      <img src="/images/partner-hero.jpg" alt="" aria-hidden className="fixed inset-0 -z-20 h-full w-full object-cover" />
+      <Photo src="/images/partner-hero.jpg" sizes="50vw" aria-hidden className="fixed inset-0 -z-20 h-full w-full object-cover" />
       <div className="fixed inset-0 -z-10 bg-[#eef6f5]/55 backdrop-blur-sm" />
       <GlassCard strong className={`w-full p-6 sm:p-10 ${wide ? 'max-w-4xl' : 'max-w-xl'}`}>{children}</GlassCard>
     </div>
@@ -117,7 +118,7 @@ function CategoryStep({ value, onChange }) {
             key={c.value} type="button" aria-pressed={on} onClick={() => onChange(c.value)}
             className={`group relative isolate flex min-h-44 flex-col justify-end overflow-hidden rounded-3xl p-2.5 sm:p-4 text-left text-white transition hover:-translate-y-0.5 ${on ? 'ring-4 ring-brand-500' : ''}`}
           >
-            <img src={c.image} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+            <Photo src={c.image} sizes="(min-width: 1024px) 220px, 50vw" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
             <span className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/65 to-ink/10" />
             <span className={`absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full ${on ? 'bg-brand-600' : 'glass-dark'}`}>{on ? <Check className="h-4 w-4" /> : <c.icon className="h-4 w-4" />}</span>
             <span className="text-[13px] font-bold sm:text-base !leading-tight">{c.label}</span>

@@ -8,6 +8,7 @@ import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import Reveal from '../components/Reveal'
 import DestinationCard from '../components/DestinationCard'
+import Photo from '../components/ui/Photo'
 import Button from '../components/ui/Button'
 import GlassCard from '../components/ui/GlassCard'
 import Input from '../components/ui/Input'
@@ -51,7 +52,7 @@ function Hero() {
     <section id="home" className="relative isolate flex min-h-[100svh] items-center overflow-hidden pb-28 pt-28 lg:pb-36">
       {/* Photo: full-bleed on mobile, right-aligned and faded into the sky on desktop */}
       <div className="absolute inset-0 -z-10 lg:left-[28%] lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]">
-        <img
+        <Photo
           src="/images/hero-sigiriya.jpg"
           alt="Sigiriya Rock Fortress rising above the jungle, seen from Pidurangala Rock"
           className="h-full w-full object-cover object-[50%_60%] saturate-[1.15] contrast-[1.04]"
@@ -165,7 +166,7 @@ function PlannerPreview() {
   return (
     <section id="planner" className="container-page scroll-mt-24 pt-28">
       <div className="relative isolate overflow-hidden rounded-[2.25rem] shadow-glass-lg">
-        <img
+        <Photo
           src="/images/planner-coast.jpg"
           alt=""
           loading="lazy"

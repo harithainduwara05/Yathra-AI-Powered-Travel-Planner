@@ -32,8 +32,8 @@ BACKUP="$WORK/nginx-$(date +%Y%m%d-%H%M%S)"
 sudo cp -a /etc/nginx "$BACKUP"
 restore() {
   echo "nginx setup failed, putting the old config back from $BACKUP"
-  sudo rm -rf /etc/nginx/sites-enabled /etc/nginx/sites-available
-  sudo cp -a "$BACKUP/sites-enabled" "$BACKUP/sites-available" /etc/nginx/
+  sudo rm -rf /etc/nginx/sites-enabled /etc/nginx/sites-available /etc/nginx/conf.d
+  sudo cp -a "$BACKUP/sites-enabled" "$BACKUP/sites-available" "$BACKUP/conf.d" /etc/nginx/
   sudo nginx -t && sudo systemctl reload nginx
   exit 1
 }
@@ -95,6 +95,14 @@ server {
     }
 }
 NGINX
+# nginx.conf switches gzip on, but only for HTML
+sudo tee /etc/nginx/conf.d/yathra-gzip.conf >/dev/null <<'GZIP'
+gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+gzip_min_length 1024;
+gzip_comp_level 5;
+gzip_vary on;
+gzip_proxied any;
+GZIP
 sudo ln -sfn /etc/nginx/sites-available/yathra /etc/nginx/sites-enabled/yathra
 sudo nginx -t
 sudo systemctl reload nginx

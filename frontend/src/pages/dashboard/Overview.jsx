@@ -7,6 +7,7 @@ import PlaceImage from '../../components/dashboard/PlaceImage'
 import { PhaseBadge } from '../../components/dashboard/TripCard'
 import WeatherCard, { useWeather } from '../../components/dashboard/WeatherCard'
 import { AlertItem } from '../../components/news/TravelAlerts'
+import Photo from '../../components/ui/Photo'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { ErrorState, PageHeader, Spinner } from '../../components/ui/States'
@@ -78,7 +79,7 @@ function FocusTrip({ trip, today }) {
 function EmptyTrip({ name }) {
   return (
     <div className="relative isolate overflow-hidden rounded-3xl shadow-glass-lg">
-      <img src="/images/planner-coast.jpg" alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover" />
+      <Photo src="/images/planner-coast.jpg" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/80 via-ink/50 to-ink/10" />
       <div className="flex min-h-72 max-w-lg flex-col justify-center p-6 text-white sm:p-8">
         <span className="glass-dark inline-flex items-center gap-2 self-start rounded-full px-3 py-1 text-xs font-bold">

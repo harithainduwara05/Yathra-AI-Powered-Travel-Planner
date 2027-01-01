@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, TreePalm } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Alert } from '../components/AuthLayout'
 import Logo from '../components/Logo'
+import Photo from '../components/ui/Photo'
 import Button from '../components/ui/Button'
 import { ChipGroup, Select } from '../components/ui/Field'
 import GlassCard from '../components/ui/GlassCard'
@@ -107,7 +108,7 @@ export default function Onboarding() {
 
   return (
     <div className="relative isolate grid min-h-[100svh] place-items-center p-4 sm:p-8 animate-page">
-      <img src="/images/signup-tea-hills.jpg" alt="" aria-hidden className="fixed inset-0 -z-20 h-full w-full object-cover" />
+      <Photo src="/images/signup-tea-hills.jpg" sizes="50vw" aria-hidden className="fixed inset-0 -z-20 h-full w-full object-cover" />
       <div className="fixed inset-0 -z-10 bg-[#eef6f5]/55 backdrop-blur-sm" />
 
       <GlassCard strong className="w-full max-w-2xl p-6 sm:p-10">

@@ -1,4 +1,5 @@
 import { MapPin } from 'lucide-react'
+import Photo from '../ui/Photo'
 
 // Places without a photo yet get a soft gradient that is stable per place
 const GRADIENTS = [
@@ -10,7 +11,7 @@ const GRADIENTS = [
 
 export default function PlaceImage({ place, className = '' }) {
   if (place?.image) {
-    return <img src={place.image} alt={place.name} loading="lazy" className={`object-cover ${className}`} />
+    return <Photo src={place.image} alt={place.name} sizes="(min-width: 640px) 50vw, 100vw" loading="lazy" className={`object-cover ${className}`} />
   }
   const g = GRADIENTS[(place?.slug ?? '').length % GRADIENTS.length]
   return (

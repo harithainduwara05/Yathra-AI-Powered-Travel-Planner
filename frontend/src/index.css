@@ -230,7 +230,7 @@
   inset: 0;
   z-index: -1;
   background: linear-gradient(110deg, rgb(240 249 247 / 94%), rgb(222 241 244 / 84%)),
-              url('/images/partner-garden.jpg') center / cover;
+              url('/images/webp/partner-garden-480.webp') center / cover;
   filter: blur(14px);
 }
 .partner-dashboard .glass-strong {

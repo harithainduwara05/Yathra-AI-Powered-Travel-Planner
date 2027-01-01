@@ -1,0 +1,82 @@
+{
+  "ella": [
+    480,
+    900
+  ],
+  "galle": [
+    480,
+    900
+  ],
+  "hero-sigiriya": [
+    480,
+    960,
+    1440,
+    2200
+  ],
+  "kandy": [
+    480,
+    900
+  ],
+  "login-ella-train": [
+    480,
+    960,
+    1400
+  ],
+  "mirissa": [
+    480,
+    900
+  ],
+  "nuwara-eliya": [
+    480,
+    900
+  ],
+  "partner-dance": [
+    480,
+    1100
+  ],
+  "partner-food": [
+    480,
+    1100
+  ],
+  "partner-garden": [
+    480,
+    1100
+  ],
+  "partner-hero": [
+    480,
+    960,
+    1440,
+    1920
+  ],
+  "partner-hike": [
+    480,
+    1100
+  ],
+  "partner-room": [
+    480,
+    1100
+  ],
+  "partner-safari": [
+    480,
+    1100
+  ],
+  "partner-tuktuk": [
+    480,
+    1100
+  ],
+  "planner-coast": [
+    480,
+    960,
+    1440,
+    1800
+  ],
+  "sigiriya": [
+    480,
+    900
+  ],
+  "signup-tea-hills": [
+    480,
+    960,
+    1400
+  ]
+}

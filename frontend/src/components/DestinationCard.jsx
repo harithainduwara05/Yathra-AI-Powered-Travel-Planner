@@ -1,12 +1,14 @@
 import { ArrowRight, MapPin, Star } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import Photo from './ui/Photo'
 
 export default function DestinationCard({ name, location, image, description, rating }) {
   return (
     <article className="glass group flex h-full flex-col overflow-hidden rounded-3xl p-2.5 transition duration-500 hover:-translate-y-1.5 hover:shadow-glass-lg">
       <div className="relative aspect-[4/3] overflow-hidden rounded-[1.15rem]">
-        <img
+        <Photo
           src={image}
+          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           alt={`${name}, Sri Lanka`}
           loading="lazy"
           decoding="async"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell, CalendarCheck, ChevronDown, Compass, LayoutDashboard, LogOut, Map, Plus, UserRound, Van } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import Photo, { BLURRED } from '../ui/Photo'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { initials } from '../../lib/travel'
@@ -156,7 +157,7 @@ export default function DashboardLayout() {
 
   return (
     <div className="relative isolate min-h-[100svh] animate-page">
-      <img src="/images/nuwara-eliya.jpg" alt="" aria-hidden className="fixed inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" />
+      <Photo src="/images/nuwara-eliya.jpg" sizes={BLURRED} aria-hidden className="fixed inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" />
       <div className="fixed inset-0 -z-10 bg-[#eef6f5]/70" />
 
       {/* Glass top bar, same look as the landing page navbar and as wide as the page content */}

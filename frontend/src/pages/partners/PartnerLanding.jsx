@@ -6,6 +6,7 @@ import {
 import Footer from '../../components/Footer'
 import Logo from '../../components/Logo'
 import Reveal from '../../components/Reveal'
+import Photo from '../../components/ui/Photo'
 import Button from '../../components/ui/Button'
 import GlassCard from '../../components/ui/GlassCard'
 import { useAuth } from '../../context/AuthContext'
@@ -219,7 +220,7 @@ function Hero() {
   return (
     <section id="home" className="relative isolate flex min-h-[100svh] items-center overflow-hidden pb-28 pt-28">
       <div className="absolute inset-0 -z-10 lg:left-[30%] lg:[mask-image:linear-gradient(to_right,transparent,black_28%)]">
-        <img src="/images/partner-hero.jpg" alt="Hotel pool beside the beach in Sri Lanka" className="h-full w-full object-cover" fetchPriority="high" />
+        <Photo src="/images/partner-hero.jpg" alt="Hotel pool beside the beach in Sri Lanka" className="h-full w-full object-cover" fetchPriority="high" />
       </div>
       <div className="absolute inset-0 -z-20 bg-gradient-to-b from-[#dceef3] via-[#e8f3f2] to-[#eef6f5]" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#eef6f5]/95 via-[#eef6f5]/90 to-[#eef6f5]/25 lg:bg-gradient-to-r lg:from-[#e6f2f2] lg:via-[#e6f2f2]/85 lg:to-transparent" />
@@ -253,7 +254,7 @@ function Categories() {
         {CATEGORIES.map((c, i) => (
           <Reveal key={c.value} delay={(i % 4) * 80} className={i < 4 ? 'lg:col-span-3' : 'lg:col-span-4'}>
             <article className="group relative isolate flex h-64 flex-col justify-end overflow-hidden rounded-3xl p-5 text-white shadow-glass">
-              <img src={c.image} alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+              <Photo src={c.image} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-ink/25 to-transparent" />
               <span className="glass-dark mb-auto grid h-11 w-11 place-items-center rounded-2xl"><c.icon className="h-5 w-5" /></span>
               <h3 className="text-xl font-bold">{c.label}</h3>
@@ -293,7 +294,7 @@ function AiMatch() {
   return (
     <section id="ai" className="container-page scroll-mt-24 pt-28">
       <div className="relative isolate overflow-hidden rounded-[2.25rem] shadow-glass-lg">
-        <img src="/images/partner-hike.jpg" alt="" loading="lazy" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+        <Photo src="/images/partner-hike.jpg" loading="lazy" className="absolute inset-0 -z-10 h-full w-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-ink/85 via-ink/65 to-ink/50 lg:bg-gradient-to-r lg:from-ink/85 lg:via-ink/55 lg:to-ink/20" />
         <div className="grid items-center gap-10 p-6 sm:p-10 lg:grid-cols-2 lg:gap-16 lg:p-16">
           <Reveal className="text-white">
@@ -315,7 +316,7 @@ function AiMatch() {
               <ul className="mt-4 flex flex-col gap-3">
                 {[['/images/partner-tuktuk.jpg', 'Vehicle', 'Your vehicle', 'Pick-up at the start city'], ['/images/partner-food.jpg', 'Eat', 'Your restaurant', 'Open on the day they pass'], ['/images/partner-room.jpg', 'Stay', 'Your homestay', 'Free that night, in the budget']].map(([img, kind, name, why]) => (
                   <li key={kind} className="flex items-center gap-4 rounded-2xl bg-white/70 p-2.5">
-                    <img src={img} alt="" loading="lazy" className="h-16 w-20 rounded-xl object-cover" />
+                    <Photo src={img} sizes="80px" loading="lazy" className="h-16 w-20 rounded-xl object-cover" />
                     <div><p className="text-xs font-bold text-brand-700">{kind}</p><p className="font-bold text-ink">{name}</p><p className="text-sm text-ink-soft">{why}</p></div>
                   </li>
                 ))}

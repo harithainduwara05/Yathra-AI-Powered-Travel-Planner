@@ -2,6 +2,7 @@ import { ArrowLeft, Info } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Logo from './Logo'
 import { GoogleIcon } from './BrandIcons'
+import Photo, { BLURRED } from './ui/Photo'
 import { LegalLink } from './ui/AuthBits'
 import { continueWithGoogle } from '../lib/api'
 
@@ -34,13 +35,14 @@ export default function AuthLayout({
   return (
     <div className={`auth-shell ${dense ? 'auth-dense' : ''} ${exiting ? 'auth-exit' : ''} ${className} relative isolate flex min-h-[100svh] animate-page items-center justify-center overflow-hidden`}>
       {/* Blurred photo fills the whole screen behind the card */}
-      <img src={image} alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" style={{ objectPosition: imagePosition }} />
+      <Photo src={image} sizes={BLURRED} aria-hidden className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover blur-2xl" style={{ objectPosition: imagePosition }} />
       <div className="absolute inset-0 -z-10 bg-[#eef6f5]/55" />
 
       <div className="auth-card glass-strong grid overflow-hidden rounded-[2rem] lg:grid-cols-[1fr_1fr]">
         {/* Photo panel: desktop only */}
         <div className="relative hidden overflow-hidden lg:block">
-          <img src={image} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: imagePosition }} />
+          {/* lazy: phones hide this panel, so they never load it */}
+          <Photo src={image} alt={imageAlt} sizes="50vw" loading="lazy" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: imagePosition }} />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/10 to-ink/25" />
           <Link
             to={backTo}

@@ -271,7 +271,7 @@ Runtime versions used in development: Node 22, Python 3.14, PostgreSQL (any rece
     ├── vite.config.js
     ├── public/
     │   ├── favicon.svg
-    │   └── images/            ← real Sri Lanka photos + CREDITS.md (licences)
+    │   └── images/            ← real Sri Lanka photos + CREDITS.md (licences); webp/ = small copies, made by scripts/make_photos.py
     └── src/
         ├── main.jsx
         ├── App.jsx            ← routes and ScrollToTop
@@ -676,6 +676,14 @@ adding or replacing photos.** Unsplash was not used because its site blocks auto
 ## 11. Work log
 
 Newest first. Add an entry after every task: what changed, which files, and how it was verified.
+
+### 2027-01-01: Smaller downloads
+- **Photos** are now WebP in several widths and the browser picks the one that fits (`components/ui/Photo.jsx`). Photos
+  behind a blur use the smallest, and phones no longer load the login photo panel they never show. The JPGs stay as the
+  originals: after adding one, run `frontend/scripts/make_photos.py`.
+- **Server:** nginx now compresses JavaScript, CSS and API answers (`/etc/nginx/conf.d/yathra-gzip.conf`, also written by
+  `deploy/setup-server.sh`): 609 KB became 169 KB on the live site.
+- **Verified:** downloads and looks compared in headless Chrome, phone and desktop; lint and build clean.
 
 ### 2027-01-01: Login animation after Google too
 - **Google login now ends on the login page** (`?google=ok`), which plays the same logo animation as a password login and
